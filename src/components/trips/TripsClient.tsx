@@ -2,6 +2,7 @@
 // Minhas Viagens: Redesign Bento moderno, Autocomplete em Origem/Destino e garantia de perfil.
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { 
   Plus, 
   Trash2, 
@@ -158,12 +159,25 @@ export function TripsClient() {
     reload();
   };
 
-  const remove = async (trip: Trip) => {
+  const remove = (trip: Trip) => {
     if (!supabase) return;
-    if (!window.confirm(`Excluir "${trip.title}"? Todos os itens da Caixa de Descobertas e do Pacote serão apagados.`)) return;
-    const { error: err } = await supabase.from('trips').delete().eq('id', trip.id);
-    if (err) return setError(err.message);
-    reload();
+    toast.warning(`Excluir "${trip.title}"?`, {
+      description: 'Todos os itens da Caixa de Descobertas e do Pacote desta viagem serão apagados.',
+      duration: Infinity,
+      action: {
+        label: 'Excluir',
+        onClick: async () => {
+          const { error: err } = await supabase.from('trips').delete().eq('id', trip.id);
+          if (err) {
+            toast.error('Não foi possível excluir a viagem.', { description: err.message });
+            return;
+          }
+          toast.success(`"${trip.title}" foi excluída.`);
+          reload();
+        },
+      },
+      cancel: { label: 'Cancelar', onClick: () => {} },
+    });
   };
 
   const edit = (id: string, patch: Partial<Trip>) => setEditing((p) => ({ ...p, [id]: { ...p[id], ...patch } }));

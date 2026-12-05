@@ -241,3 +241,31 @@ button {
 .gt-success { padding: .8rem 1rem; border-radius: 10px; background: #e9f8ee; color: #17643a; }
 .gt-badge { display: inline-flex; border: 1px solid; border-radius: 999px; padding: .3rem .7rem; font-size: .75rem; font-weight: 800; }
 @media (max-width: 560px) { .gt-page { padding: 1rem .75rem 2rem; } }
+
+/* ===== TOASTS (Sonner) NA PALETA GARIMPA ===== */
+[data-sonner-toast][data-styled="true"] {
+  font-family: inherit;
+  border-radius: 14px;
+  border-width: 1.5px;
+  box-shadow: 0 8px 24px rgba(26, 24, 22, 0.14);
+}
+[data-sonner-toast][data-styled="true"] [data-title] {
+  font-weight: 800;
+}
+[data-sonner-toast][data-styled="true"] [data-button][data-action] {
+  background: var(--brand-dark);
+  color: var(--bg-sand-50);
+  border-radius: 999px;
+  font-weight: 700;
+  padding: 0 0.9rem;
+}
+[data-sonner-toast][data-styled="true"] [data-button][data-action]:hover {
+  background: var(--brand-dark-hover);
+}
+[data-sonner-toast][data-styled="true"] [data-button][data-cancel] {
+  background: var(--bg-sand-200);
+  color: var(--text-dark);
+  border-radius: 999px;
+  font-weight: 700;
+  padding: 0 0.9rem;
+}

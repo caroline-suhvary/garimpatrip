@@ -1,6 +1,7 @@
 import React from "react";
 import type { Metadata, Viewport } from "next";
 import { Navbar } from "@/components/layout/Navbar";
+import { GarimpaToaster } from "@/components/layout/GarimpaToaster";
 import "@/styles/globals.css";
 // import Script from "next/script";
 
@@ -45,6 +46,7 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         <Navbar />
         {children}
+        <GarimpaToaster />
       </body>
     </html>
   );
