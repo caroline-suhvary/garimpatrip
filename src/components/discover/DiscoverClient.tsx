@@ -1,6 +1,7 @@
 "use client";
 // Tela Descobrir: busca multi-provedores com autocomplete, categorias claras e integração de rotas/experiências.
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import {
   Search,
@@ -361,6 +362,92 @@ export function DiscoverClient({
       });
   }, [supabase, user, selectedId]);
 
+  // Etapa 1b2: voo da busca vira dois trechos (Ida e Volta) com datas da cotação
+  const toLocalDateTime = (v: unknown): string | null => {
+    if (!v || typeof v !== "string") return null;
+    const m = v.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+    if (m) return `${m[1]}T${m[2]}:00`;
+    const d = v.match(/^(\d{4}-\d{2}-\d{2})$/);
+    return d ? `${d[1]}T00:00:00` : null;
+  };
+
+  const saveFlightRoundTrip = async (item: SearchResult, itemKey: string) => {
+    if (!supabase || !selectedId) return;
+    const raw = (item.raw || {}) as any;
+    const origin = String(raw.origin || "").toUpperCase();
+    const dest = String(raw.destination || "").toUpperCase();
+    const airline = raw.airline ? String(raw.airline) : "Cia Aérea";
+    const departAt = toLocalDateTime(raw.departure_at);
+    const returnAt = toLocalDateTime(raw.return_at);
+
+    try {
+      await ensureProfile();
+
+      // O banco aceita uma única Ida e uma única Volta por viagem
+      const { data: legs, error: legErr } = await supabase
+        .from("package_items")
+        .select("trip_leg")
+        .eq("trip_id", selectedId)
+        .not("trip_leg", "is", null);
+      if (legErr) throw legErr;
+      if (legs && legs.length > 0) {
+        toast.warning(`${activeTrip?.title || "Este roteiro"} já tem trecho de Ida ou Volta.`, {
+          description:
+            "Exclua o voo atual no Transporte Principal (ou mude para \"Outro trecho\") antes de guardar outra cotação.",
+        });
+        return;
+      }
+
+      const common = {
+        trip_id: selectedId,
+        category_id: 1,
+        status: "planejado",
+        currency: item.currency || "BRL",
+        external_url: item.url || null,
+        meta_details: {
+          provider: item.source,
+          category_code: item.category,
+          source_type: item.source_type,
+          raw_payload: raw,
+        },
+      };
+
+      const { error } = await supabase.from("package_items").insert([
+        {
+          ...common,
+          title: `${origin} → ${dest} (${airline})`.slice(0, 200),
+          trip_leg: "ida",
+          start_at: departAt,
+          end_at: null,
+          estimated_cost: item.price ? Number(item.price) : 0,
+          notes: `Ida • ${item.description || ""}`.slice(0, 500),
+          address: dest ? `Aeroporto de ${cleanDest} (${dest})` : null,
+        },
+        {
+          ...common,
+          title: `${dest} → ${origin} (${airline})`.slice(0, 200),
+          trip_leg: "volta",
+          start_at: returnAt,
+          end_at: null,
+          estimated_cost: 0,
+          notes: "Volta • Valor incluído no item de Ida (passagem ida e volta).",
+          address: origin ? `Aeroporto de origem (${origin})` : null,
+        },
+      ]);
+      if (error) throw error;
+
+      setSavedUrls((prev) => new Set(prev).add(itemKey));
+      toast.success(`Ida e Volta guardadas em ${activeTrip?.title || "seu Roteiro"}!`, {
+        description:
+          "Horários vêm da cotação e podem mudar. Confira a chegada quando comprar a passagem.",
+      });
+    } catch (err: any) {
+      toast.error("Não foi possível guardar o voo.", {
+        description: err?.message || "Tente novamente.",
+      });
+    }
+  };
+
   // Salva no Pacote Oficial com extração automática de coordenadas e endereço
   const saveToPackage = async (item: SearchResult) => {
     if (!supabase || !user) return signIn();
@@ -373,6 +460,10 @@ export function DiscoverClient({
 
     const itemKey = item.id || item.url || item.title;
     if (savedUrls.has(itemKey)) return;
+
+    // Etapa 1b2: voos viram Ida + Volta
+    if (item.category === "flight") return saveFlightRoundTrip(item, itemKey);
+
 
     const catInfo = CATEGORY_MAP[item.category] || {
       id: 3,

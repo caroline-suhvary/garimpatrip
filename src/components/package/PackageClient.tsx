@@ -2,6 +2,7 @@
 // Pacote Oficial: as 11 áreas da viagem. Áreas 1–7 e 10–11 guardam itens com custo e status,
 // a área 8 é o cronograma diário e a área 9 consolida o orçamento.
 import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { RadarPackageWidget } from "@/components/package/RadarPackageWidget";
 import { Plus } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -75,7 +76,17 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
       .from("package_items")
       .update(patch)
       .eq("id", id);
-    if (err) return setError(err.message);
+    if (err) {
+      // Etapa 1b: o banco só aceita uma Ida e uma Volta por viagem
+      if (err.code === "23505" && patch.trip_leg) {
+        toast.warning(
+          `Esta viagem já tem um trecho de ${patch.trip_leg === "ida" ? "Ida" : "Volta"}.`,
+          { description: "Mude o outro trecho para \"Outro trecho\" antes de marcar este." },
+        );
+        return load();
+      }
+      return setError(err.message);
+    }
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
   };
 

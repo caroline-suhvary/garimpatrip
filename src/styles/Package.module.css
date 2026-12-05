@@ -423,3 +423,54 @@
 .gt-docs-panel div { display: flex; gap: .75rem 1.2rem; flex-wrap: wrap; }
 .gt-docs-panel a { display: inline-flex; align-items: center; gap: .3rem; color: #1d5c88; }
 .gt-docs-panel small { display: block; margin-top: .75rem; color: #64748b; }
+
+/* ===== Etapa 1b: datas de transporte e hospedagem ===== */
+.itemDates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  padding: 0.55rem 0.6rem;
+  border: 1px dashed var(--bg-sand-300);
+  border-radius: 10px;
+  background: var(--bg-sand-100);
+}
+.dateField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1 1 150px;
+  min-width: 140px;
+}
+.dateField > span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+.dateField .gt-input {
+  padding: 0.45rem 0.6rem;
+  font-size: 0.85rem;
+}
+.dateHint {
+  flex: 1 1 180px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-style: italic;
+  align-self: center;
+}
+
+/* ===== Etapa 1b2: campos de data e hora mais largos ===== */
+.itemDates > .dateField:has(select) {
+  flex: 1 1 100%;
+}
+.dateField:has(input[type="datetime-local"]) {
+  flex: 1 1 195px;
+  min-width: 195px;
+}
+.dateField input[type="datetime-local"] {
+  width: 100%;
+  min-width: 0;
+  padding-right: 0.35rem;
+}

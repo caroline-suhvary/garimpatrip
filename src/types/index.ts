@@ -29,6 +29,7 @@ export type TripStatus =
   | "concluido"
   | "arquivado";
 export type PackageStatus = "planejado" | "reservado" | "pago";
+export type TripLeg = "ida" | "volta";
 
 export interface Profile {
   id: string;
@@ -89,6 +90,10 @@ export interface PackageItem {
   latitude?: number | null;
   longitude?: number | null;
   place_id?: string | null;
+  // Etapa 1b: datas de transporte (ida/volta) e hospedagem
+  trip_leg?: TripLeg | null;
+  start_at?: string | null;
+  end_at?: string | null;
   created_at: string;
 }
 
