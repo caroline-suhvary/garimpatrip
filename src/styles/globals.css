@@ -269,3 +269,26 @@ button {
   font-weight: 700;
   padding: 0 0.9rem;
 }
+
+/* ===== Etapa 1c2: toast com botões legível ===== */
+[data-sonner-toast][data-styled="true"]:has([data-button]) {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 0.75rem;
+  padding: 1rem 1.1rem;
+}
+[data-sonner-toast][data-styled="true"]:has([data-button]) [data-content] {
+  flex: 1 1 100%;
+  gap: 0.3rem;
+}
+[data-sonner-toast][data-styled="true"]:has([data-button]) [data-description] {
+  line-height: 1.4;
+}
+[data-sonner-toast][data-styled="true"]:has([data-button]) [data-button][data-cancel] {
+  margin-left: auto;
+}
+[data-sonner-toast][data-styled="true"] [data-button] {
+  height: 2rem;
+  white-space: nowrap;
+  font-size: 0.8rem;
+}

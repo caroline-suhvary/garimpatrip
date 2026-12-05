@@ -17,6 +17,7 @@ import { ConsolidatedTripMap } from "@/components/package/ConsolidatedTripMap";
 import { PACKAGE_CATEGORIES } from "@/lib/categories";
 import { summarizeBudget } from "@/lib/budget";
 import { formatBRL, formatDate, parseMoney } from "@/lib/format";
+import { getTripWindow, hotelsOutsideWindow, promptTripDates, validateDates } from "@/lib/tripDates";
 import type { PackageItem, ScheduleItem } from "@/types";
 import styles from "@/styles/Package.module.css";
 
@@ -34,6 +35,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     selectedId,
     setSelectedId,
     loading: tripsLoading,
+    reload: reloadTrips,
   } = useTrips(supabase, user, initialTripId);
   const [items, setItems] = useState<PackageItem[]>([]);
   const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
@@ -70,8 +72,34 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     load();
   }, [load]);
 
-  const updateItem = async (id: string, patch: Partial<PackageItem>) => {
-    if (!supabase) return;
+  // Etapa 1c2: pergunta sobre as datas do roteiro (só quando muda o embarque)
+  const askTripDates = (nextItems: PackageItem[]) => {
+    if (!supabase || !selectedTrip) return;
+    const w = getTripWindow(nextItems);
+    promptTripDates(supabase, selectedTrip, w.tripStart, w.tripEnd, reloadTrips);
+  };
+
+  const updateItem = async (id: string, patch: Partial<PackageItem>): Promise<boolean> => {
+    if (!supabase) return false;
+    const current = items.find((i) => i.id === id);
+    // Etapa 1c3: mudou o embarque de Ida/Volta -> a chegada antiga é apagada
+    // (a chegada é informada manualmente pela passagem)
+    let clearedArrival = false;
+    if (
+      current && current.category_id === 1 && current.trip_leg &&
+      "start_at" in patch && !("end_at" in patch) && current.end_at &&
+      (patch.start_at ?? null) !== (current.start_at ?? null)
+    ) {
+      patch = { ...patch, end_at: null };
+      clearedArrival = true;
+    }
+    if (current) {
+      const problem = validateDates(current, patch, items);
+      if (problem) {
+        toast.error(problem.title, { description: problem.description, duration: 8000 });
+        return false;
+      }
+    }
     const { error: err } = await supabase
       .from("package_items")
       .update(patch)
@@ -83,11 +111,45 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
           `Esta viagem já tem um trecho de ${patch.trip_leg === "ida" ? "Ida" : "Volta"}.`,
           { description: "Mude o outro trecho para \"Outro trecho\" antes de marcar este." },
         );
-        return load();
+        load();
+        return false;
       }
-      return setError(err.message);
+      setError(err.message);
+      return false;
     }
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+    const nextItems = items.map((i) => (i.id === id ? { ...i, ...patch } : i));
+    setItems(nextItems);
+    if (clearedArrival) {
+      toast.info("Chegada apagada.", {
+        duration: 8000,
+        description: "Você mudou o embarque. Informe a nova data e hora de chegada da passagem.",
+      });
+    }
+    // Etapa 1c3: hospedagem salva com a chegada da Ida em branco -> só um alerta
+    if (current?.category_id === 2 && ("start_at" in patch || "end_at" in patch)) {
+      const ida = nextItems.find((i) => i.category_id === 1 && i.trip_leg === "ida");
+      if (ida?.start_at && !ida.end_at) {
+        toast.warning("Chegada da Ida em branco.", {
+          duration: 8000,
+          description: "A hospedagem foi salva. Informe a chegada no Transporte Principal para conferirmos o check-in.",
+        });
+      }
+    }
+
+    const touchedLeg =
+      current?.category_id === 1 &&
+      ("start_at" in patch || "end_at" in patch || "trip_leg" in patch);
+    if (touchedLeg) {
+      const outside = hotelsOutsideWindow(nextItems);
+      if (outside.length > 0) {
+        toast.warning("Hospedagem fora do período da viagem.", {
+          duration: 10000,
+          description: `${outside.map((h) => h.title).join(", ")}: ajuste o check-in e o check-out.`,
+        });
+      }
+      if ("start_at" in patch || "trip_leg" in patch) askTripDates(nextItems);
+    }
+    return true;
   };
 
   const deleteItem = async (id: string) => {

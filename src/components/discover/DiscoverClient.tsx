@@ -29,6 +29,7 @@ import { TripPicker } from "@/components/TripPicker";
 import { AutocompleteInput } from "@/components/search/AutocompleteInput";
 import { cleanCity, slugifyCity, extractIata } from "@/lib/iata";
 import { formatBRL, parseMoney } from "@/lib/format";
+import { promptTripDates } from "@/lib/tripDates";
 import type { SearchResponse, SearchResult } from "@/types";
 import styles from "@/styles/Discover.module.css";
 
@@ -441,6 +442,10 @@ export function DiscoverClient({
         description:
           "Horários vêm da cotação e podem mudar. Confira a chegada quando comprar a passagem.",
       });
+      // Etapa 1c2: o roteiro recebe as datas de embarque da cotação
+      if (activeTrip) {
+        promptTripDates(supabase, activeTrip, departAt ? departAt.slice(0, 10) : null, returnAt ? returnAt.slice(0, 10) : null, reload);
+      }
     } catch (err: any) {
       toast.error("Não foi possível guardar o voo.", {
         description: err?.message || "Tente novamente.",

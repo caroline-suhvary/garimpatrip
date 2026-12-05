@@ -2,7 +2,7 @@
 // Uma linha editável do pacote: status, custos, local e exclusão.
 // Etapa 1b: Transporte (área 1) marcado como Ida/Volta tem saída e chegada;
 // Hospedagem (área 2) tem check-in e check-out.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ExternalLink, Trash2 } from 'lucide-react';
 import { parseMoney } from '@/lib/format';
 import type { PackageItem, PackageStatus, TripLeg } from '@/types';
@@ -11,7 +11,7 @@ import { LocationAutocomplete } from '@/components/package/LocationAutocomplete'
 
 interface Props {
   item: PackageItem;
-  onUpdate: (id: string, patch: Partial<PackageItem>) => void;
+  onUpdate: (id: string, patch: Partial<PackageItem>) => Promise<boolean> | boolean | void;
   onDelete: (id: string) => void;
 }
 
@@ -31,16 +31,40 @@ export function PackageItemRow({ item, onUpdate, onDelete }: Props) {
   const [startAt, setStartAt] = useState(toInput(item.start_at));
   const [endAt, setEndAt] = useState(toInput(item.end_at));
 
+  // Etapa 1c3: se a data mudar por regra automática (ex.: chegada apagada), o campo atualiza
+  useEffect(() => {
+    setStartAt(toInput(item.start_at));
+    setEndAt(toInput(item.end_at));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.start_at, item.end_at]);
+
   /** Converte o valor do campo para o formato gravado no banco (ou null se vazio). */
   const toDb = (v: string) => (!v ? null : isHotel ? `${v}T00:00:00` : `${v}:00`);
 
-  const saveStart = () => {
+  // Etapa 1c: se a regra de datas bloquear, o campo volta ao valor anterior
+  const saveStart = async () => {
     const value = toDb(startAt);
-    if (value !== (item.start_at ?? null)) onUpdate(item.id, { start_at: value });
+    if (value === (item.start_at ?? null)) return;
+    const ok = await onUpdate(item.id, { start_at: value });
+    if (ok === false) setStartAt(toInput(item.start_at));
   };
-  const saveEnd = () => {
+  const saveEnd = async () => {
     const value = toDb(endAt);
-    if (value !== (item.end_at ?? null)) onUpdate(item.id, { end_at: value });
+    if (value === (item.end_at ?? null)) return;
+    const ok = await onUpdate(item.id, { end_at: value });
+    if (ok === false) setEndAt(toInput(item.end_at));
+  };
+
+  // Etapa 1c2: na hospedagem, confere e salva assim que a data é escolhida
+  const pickDate = async (which: 'start' | 'end', v: string) => {
+    if (which === 'start') setStartAt(v);
+    else setEndAt(v);
+    if (v && Number(v.slice(0, 4)) < 1900) return; // ainda digitando o ano
+    const value = toDb(v);
+    const prev = (which === 'start' ? item.start_at : item.end_at) ?? null;
+    if (value === prev) return;
+    const ok = await onUpdate(item.id, which === 'start' ? { start_at: value } : { end_at: value });
+    if (ok === false) (which === 'start' ? setStartAt : setEndAt)(toInput(prev));
   };
 
   return (
@@ -90,11 +114,11 @@ export function PackageItemRow({ item, onUpdate, onDelete }: Props) {
         <div className={styles.itemDates}>
           <label className={styles.dateField}>
             <span>Check-in</span>
-            <input type="date" className="gt-input" value={startAt} onChange={(e) => setStartAt(e.target.value)} onBlur={saveStart} />
+            <input type="date" className="gt-input" value={startAt} onChange={(e) => pickDate('start', e.target.value)} />
           </label>
           <label className={styles.dateField}>
             <span>Check-out</span>
-            <input type="date" className="gt-input" value={endAt} onChange={(e) => setEndAt(e.target.value)} onBlur={saveEnd} />
+            <input type="date" className="gt-input" value={endAt} onChange={(e) => pickDate('end', e.target.value)} />
           </label>
         </div>
       )}
