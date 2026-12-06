@@ -951,8 +951,8 @@
 }
 @media (max-width: 640px) {
   .wkGrid {
-    grid-auto-columns: 86%;
-    scroll-snap-type: x mandatory;
+    grid-auto-columns: 200px;
+    scroll-snap-type: x proximity;
   }
   .wkTrayList .wkCardWrap {
     width: 100%;
@@ -1136,4 +1136,18 @@
   .moNavLabel {
     min-width: 140px;
   }
+}
+
+/* Etapa 2f2: largura no celular */
+/* Nada dentro das áreas pode alargar a página: quem for largo rola por dentro */
+.areas,
+.area,
+.calViewWrap,
+.wkWrap,
+.wkGrid {
+  min-width: 0;
+  max-width: 100%;
+}
+.area {
+  overflow-wrap: anywhere;
 }
