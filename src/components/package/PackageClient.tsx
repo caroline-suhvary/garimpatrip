@@ -1,7 +1,7 @@
 "use client";
 // Pacote Oficial: as 11 áreas da viagem. Áreas 1–7 e 10–11 guardam itens com custo e status,
 // a área 8 é o cronograma diário e a área 9 consolida o orçamento.
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RadarPackageWidget } from "@/components/package/RadarPackageWidget";
 import { Plus } from "lucide-react";
@@ -19,7 +19,7 @@ import { summarizeBudget } from "@/lib/budget";
 import { formatBRL, formatDate, parseMoney } from "@/lib/format";
 import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDates, tripCountdown, validateDates } from "@/lib/tripDates";
 import { isDomesticTrip } from "@/lib/tripScope"; // Etapa 2c4
-import { calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2
+import { calendarConflicts, calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2 / 2g
 import { WeekCalendar, type CalendarChange } from "@/components/package/WeekCalendar"; // Etapa 2e
 import type { CalendarActions } from "@/components/package/CalendarControl";
 import type { PackageItem, ScheduleItem } from "@/types";
@@ -275,6 +275,65 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     }
     return true;
   };
+
+  // Etapa 2g: as datas da viagem mudaram -> itens fora do novo período voltam para os cards
+  // (o item nunca é apagado). Horário fora da chegada/partida: perde só o horário.
+  const reconcilingRef = useRef(false);
+  const lastReconcileRef = useRef("");
+  useEffect(() => {
+    if (!supabase || !selectedId || reconcilingRef.current) return;
+    const own = items.filter((i) => i.trip_id === selectedId);
+    if (own.length === 0) return;
+    const days = calendarDays(own, selectedTrip);
+    if (days.length === 0) return; // viagem sem datas: mantém as posições até as datas voltarem
+    const { outside, badTime } = calendarConflicts(own, days);
+    if (outside.length === 0 && badTime.length === 0) return;
+    const signature =
+      outside.map((i) => `o${i.id}`).concat(badTime.map((i) => `t${i.id}`)).join(",") +
+      `|${days[0]}|${days[days.length - 1]}`;
+    if (lastReconcileRef.current === signature) return; // já tentou (não repete se o banco falhar)
+    lastReconcileRef.current = signature;
+    reconcilingRef.current = true;
+    const patches: { id: string; patch: Partial<PackageItem> }[] = [
+      ...outside.map((i) => ({ id: i.id, patch: { cal_date: null, cal_time: null, cal_order: null, cal_duration_min: null } })),
+      ...badTime.map((i) => ({ id: i.id, patch: { cal_time: null } })),
+    ];
+    const names = (list: PackageItem[]) => {
+      const shown = list.slice(0, 4).map((i) => i.title.slice(0, 40)).join(", ");
+      return list.length > 4 ? `${shown} e mais ${list.length - 4}` : shown;
+    };
+    (async () => {
+      const results = await Promise.all(
+        patches.map(({ id, patch }) => supabase.from("package_items").update(patch).eq("id", id)),
+      );
+      reconcilingRef.current = false;
+      const failed = results.find((r) => r.error);
+      if (failed?.error) {
+        toast.error("Não foi possível ajustar o calendário às novas datas.", { description: failed.error.message, duration: 8000 });
+        return;
+      }
+      const map = new Map(patches.map((x) => [x.id, x.patch]));
+      setItems((prev) => prev.map((i) => (map.has(i.id) ? { ...i, ...map.get(i.id) } : i)));
+      if (outside.length > 0) {
+        toast.warning(
+          outside.length === 1 ? "1 item voltou para os cards." : `${outside.length} itens voltaram para os cards.`,
+          {
+            duration: 12000,
+            description: `As datas da viagem agora são ${dayLabel(days[0])} a ${dayLabel(days[days.length - 1])}. ${names(outside)}: continuam guardados e podem voltar ao calendário.`,
+          },
+        );
+      }
+      if (badTime.length > 0) {
+        toast.info(
+          badTime.length === 1 ? "Horário removido de 1 item." : `Horário removido de ${badTime.length} itens.`,
+          {
+            duration: 10000,
+            description: `${names(badTime)}: o horário ficou antes da chegada ou depois da partida. Continuam no mesmo dia; use o lápis para escolher outro horário.`,
+          },
+        );
+      }
+    })();
+  }, [items, selectedTrip, selectedId, supabase]);
 
   if (!authLoading && !user) {
     return (

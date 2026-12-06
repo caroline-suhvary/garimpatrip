@@ -161,3 +161,21 @@ export function monthGrid(ym: string): (string | null)[] {
   while (cells.length % 7) cells.push(null);
   return cells;
 }
+
+// Etapa 2g: itens do calendário que não cabem mais no período da viagem
+/** outside: dia fora do período (voltam para os cards). badTime: dia ok, horário antes da chegada/depois da partida. */
+export function calendarConflicts(items: PackageItem[], days: string[]): { outside: PackageItem[]; badTime: PackageItem[] } {
+  const valid = new Set(days);
+  const outside: PackageItem[] = [];
+  const badTime: PackageItem[] = [];
+  for (const i of items) {
+    const d = day(i.cal_date);
+    if (!d) continue;
+    if (!valid.has(d)) {
+      outside.push(i);
+      continue;
+    }
+    if (i.cal_time && timeProblemFor(timeLimits(items, d), i.cal_time)) badTime.push(i);
+  }
+  return { outside, badTime };
+}
