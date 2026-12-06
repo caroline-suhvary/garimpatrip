@@ -22,6 +22,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from '@dnd-kit/utilities';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, GripVertical, Inbox, Pencil, X } from 'lucide-react';
+import { MonthCalendar } from '@/components/package/MonthCalendar'; // Etapa 2f
 import {
   DURATION_OPTIONS,
   anchorsForDay,
@@ -65,6 +66,7 @@ export function WeekCalendar({ days, items, limits, onArrange }: Props) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [trayOpen, setTrayOpen] = useState(true);
+  const [view, setView] = useState<'semana' | 'mes'>('semana'); // Etapa 2f
 
   // Setas aparecem só quando há dias escondidos para um dos lados
   const updateArrows = useCallback(() => {
@@ -81,7 +83,7 @@ export function WeekCalendar({ days, items, limits, onArrange }: Props) {
     const ro = new ResizeObserver(updateArrows);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [updateArrows, days.length, items.length]);
+  }, [updateArrows, days.length, items.length, view]);
 
   const scrollDays = (dir: 1 | -1) => {
     const el = gridRef.current;
@@ -93,7 +95,8 @@ export function WeekCalendar({ days, items, limits, onArrange }: Props) {
   useEffect(() => {
     const go = (e: Event) => {
       const d = (e as CustomEvent<string>).detail;
-      setTimeout(() => document.getElementById(`cal-day-${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' }), 60);
+      setView('semana'); // Etapa 2f: abre a semana mesmo se estiver no mês
+      setTimeout(() => document.getElementById(`cal-day-${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' }), 120);
     };
     window.addEventListener('garimpa:cal-goto', go);
     return () => window.removeEventListener('garimpa:cal-goto', go);
@@ -249,7 +252,21 @@ export function WeekCalendar({ days, items, limits, onArrange }: Props) {
 
   const active = activeId ? byId.get(activeId) : null;
 
+  // Etapa 2f: clicar num dia do mês abre a semana já nesse dia
+  const pickDay = (d: string) => {
+    setView('semana');
+    setTimeout(() => document.getElementById(`cal-day-${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }), 120);
+  };
+
   return (
+    <div className={styles.calViewWrap}>
+      <div className={styles.calViewToggle} role="group" aria-label="Visão do calendário">
+        <button type="button" aria-pressed={view === 'semana'} onClick={() => setView('semana')}>Semana</button>
+        <button type="button" aria-pressed={view === 'mes'} onClick={() => setView('mes')}>Mês</button>
+      </div>
+      {view === 'mes' ? (
+        <MonthCalendar days={days} items={items} onPickDay={pickDay} />
+      ) : (
     <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
       <div className={styles.wkWrap}>
         <Tray items={columns[TRAY]} days={days} open={trayOpen} onToggle={() => setTrayOpen((o) => !o)} />
@@ -288,6 +305,8 @@ export function WeekCalendar({ days, items, limits, onArrange }: Props) {
 
       <DragOverlay>{active ? <CardBody item={active} overlay /> : null}</DragOverlay>
     </DndContext>
+      )}
+    </div>
   );
 }
 

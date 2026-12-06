@@ -130,3 +130,34 @@ export function weekChunks(days: string[]): string[][] {
   for (let n = 0; n < days.length; n += 7) out.push(days.slice(n, n + 7));
   return out;
 }
+
+// Etapa 2f: visão mensal (estilo Google)
+const MONTHS_PT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/** Meses que a viagem atravessa, como "2027-02". */
+export function monthsOfTrip(days: string[]): string[] {
+  const out: string[] = [];
+  days.forEach((d) => {
+    const m = d.slice(0, 7);
+    if (!out.includes(m)) out.push(m);
+  });
+  return out;
+}
+
+/** "2027-02" -> "Fevereiro de 2027" */
+export function monthLabel(ym: string): string {
+  const name = MONTHS_PT[+ym.slice(5, 7) - 1] ?? "";
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} de ${ym.slice(0, 4)}`;
+}
+
+/** Grade do mês começando no domingo: datas ISO ou null para as casas vazias. */
+export function monthGrid(ym: string): (string | null)[] {
+  const y = +ym.slice(0, 4);
+  const m = +ym.slice(5, 7) - 1;
+  const first = new Date(Date.UTC(y, m, 1)).getUTCDay();
+  const total = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const cells: (string | null)[] = Array.from({ length: first }, () => null);
+  for (let d = 1; d <= total; d++) cells.push(`${ym}-${String(d).padStart(2, "0")}`);
+  while (cells.length % 7) cells.push(null);
+  return cells;
+}

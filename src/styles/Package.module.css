@@ -958,3 +958,182 @@
     width: 100%;
   }
 }
+
+/* Etapa 2f: alternar Semana | Mês e visão mensal estilo Google */
+.calViewWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.calViewToggle {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-sand-50);
+  border: 1px solid var(--cat-schedule-border);
+}
+.calViewToggle button {
+  border: 0;
+  background: transparent;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.calViewToggle button[aria-pressed="true"] {
+  background: var(--text-dark);
+  color: #fff;
+}
+.moWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.moNav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.moNavLabel {
+  min-width: 170px;
+  text-align: center;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+.moGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.moHead {
+  padding: 0.2rem 0;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.moBlank {
+  min-height: 78px;
+}
+.moDay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 78px;
+  padding: 0.35rem 0.2rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+.moOut {
+  opacity: 0.38;
+}
+.moTrip {
+  background: var(--bg-sand-50);
+  border-color: var(--cat-schedule-border);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.moTrip:hover {
+  background: var(--cat-schedule-bg);
+}
+.moTrip:active {
+  transform: scale(0.97);
+}
+.moStart,
+.moEnd {
+  border-width: 2px;
+  border-color: var(--text-dark);
+}
+.moNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.moToday {
+  background: var(--text-dark);
+  color: #fff;
+}
+.moAnchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.moAnchor em {
+  font-style: normal;
+}
+.moDots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+}
+.moDots i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.moDots b {
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+.moFoot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.moLegend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+}
+.moLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.moLegend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+@media (max-width: 640px) {
+  .moDay,
+  .moBlank {
+    min-height: 54px;
+  }
+  .moAnchor em {
+    display: none;
+  }
+  .moDots i {
+    width: 6px;
+    height: 6px;
+  }
+  .moNavLabel {
+    min-width: 140px;
+  }
+}
