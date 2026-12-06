@@ -1,5 +1,6 @@
 // Soma do orçamento do pacote: usa o custo final quando existe, senão o estimado.
 import type { PackageItem } from '@/types';
+import { BUDGET_CATEGORY_IDS } from '@/lib/categories'; // Etapa 2c2
 
 export interface BudgetSummary {
   estimatedTotal: number;
@@ -23,6 +24,7 @@ export function summarizeBudget(items: PackageItem[], budgetLimit: number): Budg
   let projectedTotal = 0;
   const byCategory: Record<number, number> = {};
   for (const it of items) {
+    if (!BUDGET_CATEGORY_IDS.includes(it.category_id)) continue; // Etapa 2c2: Checklist não soma
     estimatedTotal += Number(it.estimated_cost ?? 0);
     const cost = itemCost(it);
     projectedTotal += cost;

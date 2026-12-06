@@ -130,6 +130,12 @@ export function PackageItemRow({ item, onUpdate, onDelete }: Props) {
         </div>
       )}
 
+      {/* Etapa 2c4: Volta de passagem ida e volta */}
+      {isTransport && item.trip_leg === 'volta' && !Number(item.estimated_cost) &&
+        String(item.notes || '').includes('incluído no item de Ida') && (
+        <p className={styles.includedHint}>Valor incluído na passagem de Ida.</p>
+      )}
+
       <div className={styles.itemControls}>
         <select
           className={`gt-input ${styles.statusSelect} ${styles[`status_${item.status}`]}`}
@@ -137,10 +143,12 @@ export function PackageItemRow({ item, onUpdate, onDelete }: Props) {
           onChange={(e) => onUpdate(item.id, { status: e.target.value as PackageStatus })}
           aria-label="Status"
         >
-          <option value="planejado">Planejado</option>
-          <option value="reservado">Reservado</option>
-          <option value="pago">Pago</option>
+          {/* Etapa 2c2: no Checklist o status vira tarefa */}
+          <option value="planejado">{item.category_id === 10 ? 'A fazer' : 'Planejado'}</option>
+          <option value="reservado">{item.category_id === 10 ? 'Em andamento' : 'Reservado'}</option>
+          <option value="pago">{item.category_id === 10 ? 'Feito' : 'Pago'}</option>
         </select>
+        {item.category_id !== 10 && (<>
         <input
           className={`gt-input ${styles.costInput}`}
           value={estimated}
@@ -159,6 +167,7 @@ export function PackageItemRow({ item, onUpdate, onDelete }: Props) {
           onChange={(e) => setFinalCost(e.target.value)}
           onBlur={() => onUpdate(item.id, { final_cost: parseMoney(finalCost) })}
         />
+        </>)}
         <button type="button" className="gt-btn gt-btn-danger gt-btn-sm" onClick={() => onDelete(item.id)} aria-label="Excluir item">
           <Trash2 size={13} />
         </button>

@@ -18,6 +18,7 @@ import { CALENDAR_CATEGORY_IDS, PACKAGE_AREAS, areaNumber } from "@/lib/categori
 import { summarizeBudget } from "@/lib/budget";
 import { formatBRL, formatDate, parseMoney } from "@/lib/format";
 import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDates, tripCountdown, validateDates } from "@/lib/tripDates";
+import { isDomesticTrip } from "@/lib/tripScope"; // Etapa 2c4
 import type { PackageItem, ScheduleItem } from "@/types";
 import styles from "@/styles/Package.module.css";
 
@@ -40,6 +41,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   const [items, setItems] = useState<PackageItem[]>([]);
   const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [showRates, setShowRates] = useState(false); // Etapa 2c4
   const [drafts, setDrafts] = useState<
     Record<number, { title: string; cost: string }>
   >({});
@@ -222,6 +224,11 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   // Etapa 1d: contagem regressiva e noites sem hospedagem
   const countdown = tripCountdown(selectedTrip?.start_date, selectedTrip?.end_date);
   const missingNights = nightsWithoutLodging(items);
+  // Etapa 2c4: Transporte sempre Ida -> Volta -> outros (por data de saída)
+  const legOrder = (i: PackageItem) => (i.trip_leg === "ida" ? 0 : i.trip_leg === "volta" ? 1 : 2);
+  const byLegAndDate = (a: PackageItem, b: PackageItem) =>
+    legOrder(a) - legOrder(b) || String(a.start_at || "9999").localeCompare(String(b.start_at || "9999"));
+  const domestic = isDomesticTrip(selectedTrip);
 
   return (
     <main className="gt-page">
@@ -313,6 +320,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
             <div className={styles.areas}>
               {PACKAGE_AREAS.map((cat) => {
                 const areaItems = items.filter((i) => i.category_id === cat.id);
+                if (cat.id === 1) areaItems.sort(byLegAndDate); // Etapa 2c4
                 const draft = drafts[cat.id] ?? { title: "", cost: "" };
                 const wide = cat.id === 8 || cat.id === 9;
                 return (
@@ -331,7 +339,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                         <h2 className={styles.areaTitle}>{cat.title}</h2>
                         <p className={styles.areaDesc}>{cat.description}</p>
                       </div>
-                      {cat.id !== 8 && cat.id !== 9 && areaItems.length > 0 && (
+                      {cat.id !== 8 && cat.id !== 9 && cat.id !== 10 && areaItems.length > 0 && (
                         <span className={styles.areaTotal}>
                           {formatBRL(summary.byCategory[cat.id] ?? 0)}
                         </span>
@@ -345,7 +353,16 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                         onError={setError}
                       />
                     )}
-                    {cat.id === 7 && <CurrencyRates />}
+                    {/* Etapa 2c4: viagem nacional -> câmbio recolhido */}
+                    {cat.id === 7 && (!domestic || showRates) && <CurrencyRates />}
+                    {cat.id === 7 && domestic && (
+                      <p className={styles.domesticNote}>
+                        Viagem nacional: não precisa de câmbio.{" "}
+                        <button type="button" className={styles.linkButton} onClick={() => setShowRates((v) => !v)}>
+                          {showRates ? "Esconder cotações" : "Ver cotações"}
+                        </button>
+                      </p>
+                    )}
                     {cat.id === 2 && missingNights > 0 && (
                       <p className={styles.lodgingGap}>
                         {missingNights === 1
@@ -411,6 +428,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                               }))
                             }
                           />
+                          {cat.id !== 10 && ( /* Etapa 2c2: Checklist sem valor */
                           <input
                             className={`gt-input ${styles.costInput}`}
                             placeholder="R$"
@@ -423,6 +441,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                               }))
                             }
                           />
+                          )}
                           <button
                             type="submit"
                             className="gt-btn gt-btn-dark gt-btn-sm"

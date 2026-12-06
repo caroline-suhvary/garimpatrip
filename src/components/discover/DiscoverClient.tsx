@@ -32,6 +32,7 @@ import { AutocompleteInput } from "@/components/search/AutocompleteInput";
 import { cleanCity, slugifyCity, extractIata } from "@/lib/iata";
 import { formatBRL, parseMoney } from "@/lib/format";
 import { promptTripDates } from "@/lib/tripDates";
+import { airportFor } from "@/lib/airports"; // Etapa 2c4
 import type { SearchResponse, SearchResult } from "@/types";
 import styles from "@/styles/Discover.module.css";
 
@@ -397,6 +398,11 @@ export function DiscoverClient({
     const airline = raw.airline ? String(raw.airline) : "Cia Aérea";
     const departAt = toLocalDateTime(raw.departure_at);
     const returnAt = toLocalDateTime(raw.return_at);
+    // Etapa 2c4: Ida (chegada) e Volta (saída) acontecem no aeroporto do destino
+    const destAirport = airportFor(raw.destination_airport, dest);
+    const airportFields = destAirport
+      ? { address: destAirport.name, latitude: destAirport.lat, longitude: destAirport.lon }
+      : { address: dest ? `Aeroporto de ${cleanDest} (${dest})` : null, latitude: null, longitude: null };
 
     try {
       await ensureProfile();
@@ -439,7 +445,7 @@ export function DiscoverClient({
           end_at: null,
           estimated_cost: item.price ? Number(item.price) : 0,
           notes: `Ida • ${item.description || ""}`.slice(0, 500),
-          address: dest ? `Aeroporto de ${cleanDest} (${dest})` : null,
+          ...airportFields, // Etapa 2c4
         },
         {
           ...common,
@@ -449,7 +455,7 @@ export function DiscoverClient({
           end_at: null,
           estimated_cost: 0,
           notes: "Volta • Valor incluído no item de Ida (passagem ida e volta).",
-          address: origin ? `Aeroporto de origem (${origin})` : null,
+          ...airportFields, // Etapa 2c4: a Volta sai do aeroporto do destino
         },
       ]);
       if (error) throw error;
@@ -513,7 +519,7 @@ export function DiscoverClient({
     } else if (
       lat != null &&
       lon != null &&
-      (item.category === "tour" || item.category === "food" || item.category === "hotel")
+      (item.category === "tour" || item.category === "food" || item.category === "hotel" || item.category === "transport") // Etapa 2c3: + transporte
     ) {
       // Etapa 2c: a OpenTripMap só traz o ponto no mapa; o endereço vem dele
       try {
@@ -523,11 +529,54 @@ export function DiscoverClient({
       } catch {}
       if (!address) address = `${item.title}, ${cleanDest}`;
     } else if (item.category === "hotel" || item.category === "tour") {
-      address = `${item.title}, ${cleanDest}`;
+      // Etapa 2c2: sem ponto no mapa, procura o lugar pelo nome; se não achar, fica vazio
+      try {
+        const q = new URLSearchParams({ text: `${item.title}, ${cleanDest}`, city: cleanDest });
+        const r = await fetch(`/api/geo/search?${q.toString()}`);
+        const j = await r.json();
+        if (j?.address && j.lat != null && j.lon != null) {
+          address = String(j.address).slice(0, 300);
+          lat = Number(j.lat);
+          lon = Number(j.lon);
+        }
+      } catch {}
     }
+
+    // Etapa 2c3: endereço sem o nome do lugar repetido na frente
+    if (address && address.toLowerCase().startsWith(`${item.title}, `.toLowerCase())) {
+      address = address.slice(item.title.length + 2).trim() || address;
+    }
+    // Etapa 2c3: observação não repete o endereço
+    const noteText =
+      item.description && !(address && address.toLowerCase().includes(item.description.trim().toLowerCase()))
+        ? item.description.slice(0, 500)
+        : null;
+    // Etapa 2c3: tipo do deslocamento (card 5)
+    const transportKind =
+      catInfo.id === 4 ? (item.source === "Locadora de veículos" ? "carro" : "outro") : null;
 
     if (raw.place_id || raw.xid) {
       placeId = String(raw.place_id || raw.xid).slice(0, 150);
+    }
+
+    // Etapa 2c4: hospedagem já vem com check-in/check-out = chegada/partida do destino
+    let hotelDates: { start_at: string; end_at: string } | null = null;
+    if (catInfo.id === 2) {
+      try {
+        const { data: rows } = await supabase
+          .from("package_items")
+          .select("category_id, trip_leg, start_at, end_at")
+          .eq("trip_id", selectedId)
+          .in("category_id", [1, 2]);
+        const ida = (rows || []).find((r: any) => r.category_id === 1 && r.trip_leg === "ida");
+        const volta = (rows || []).find((r: any) => r.category_id === 1 && r.trip_leg === "volta");
+        const otherHotel = (rows || []).some((r: any) => r.category_id === 2 && (r.start_at || r.end_at));
+        const arr = String(ida?.end_at || ida?.start_at || "").slice(0, 10);
+        const dep = String(volta?.start_at || "").slice(0, 10);
+        if (!otherHotel && arr && dep && dep > arr) {
+          hotelDates = { start_at: `${arr}T00:00:00`, end_at: `${dep}T00:00:00` };
+        }
+      } catch {}
     }
 
     try {
@@ -540,12 +589,14 @@ export function DiscoverClient({
         estimated_cost: item.price ? Number(item.price) : 0,
         currency: item.currency || "BRL",
         external_url: item.url || null,
-        notes: item.description ? item.description.slice(0, 500) : null,
+        notes: noteText, // Etapa 2c3
         address,
         latitude: lat,
         longitude: lon,
         place_id: placeId,
+        ...(hotelDates || {}), // Etapa 2c4
         meta_details: {
+          ...(transportKind ? { kind: transportKind } : {}), // Etapa 2c3
           result_id: item.id || null,
           provider: item.source,
           category_code: item.category,
@@ -557,6 +608,13 @@ export function DiscoverClient({
       if (error) throw error;
 
       setSavedUrls((prev) => new Set(prev).add(itemKey));
+      if (hotelDates) {
+        const br = (v: string) => `${v.slice(8, 10)}/${v.slice(5, 7)}`;
+        toast.info("Check-in e check-out preenchidos.", {
+          duration: 8000,
+          description: `${br(hotelDates.start_at)} a ${br(hotelDates.end_at)}, do dia da chegada ao dia da partida do destino. Ajuste no Meu Pacote se for ficar em mais de um lugar.`,
+        });
+      }
 
       setMessage({
         type: "ok",

@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MapPin, Navigation, ExternalLink, Layers } from "lucide-react";
 import type { PackageItem, ScheduleItem, Trip } from "@/types";
+import { areaNumber } from "@/lib/categories"; // Etapa 2c3
 
 declare global {
   interface Window {
@@ -130,7 +131,7 @@ export function ConsolidatedTripMap({
             };
             const markerIcon = window.L.divIcon({
               className: "gt-custom-marker",
-              html: `<div style="background-color: ${cat.bg}; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 700;">${pt.categoryId}</div>`,
+              html: `<div style="background-color: ${cat.bg}; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 700;">${areaNumber(pt.categoryId)}</div>`,
               iconSize: [28, 28],
               iconAnchor: [14, 14],
               popupAnchor: [0, -14],
@@ -309,7 +310,6 @@ export function ConsolidatedTripMap({
           [3, "Passeios"],
           [4, "Deslocamento"],
           [6, "Alimentação"],
-          [8, "Cronograma"],
           [11, "Dicas"],
         ].map(([id, label]) => {
           const c = CATEGORY_COLORS[Number(id)];

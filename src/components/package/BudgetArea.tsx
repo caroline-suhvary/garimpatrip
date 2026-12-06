@@ -2,12 +2,12 @@
 // Área 9: orçamento consolidado por área, comparado ao teto da viagem.
 import React from 'react';
 import type { BudgetSummary } from '@/lib/budget';
-import { ITEM_CATEGORY_IDS, areaNumber, categoryById } from '@/lib/categories'; // Etapa 2a
+import { BUDGET_CATEGORY_IDS, areaNumber, categoryById } from '@/lib/categories'; // Etapa 2c2
 import { formatBRL } from '@/lib/format';
 import styles from '@/styles/Package.module.css';
 
 export function BudgetArea({ summary, budgetLimit }: { summary: BudgetSummary; budgetLimit: number }) {
-  const max = Math.max(...ITEM_CATEGORY_IDS.map((id) => summary.byCategory[id] ?? 0), 1);
+  const max = Math.max(...BUDGET_CATEGORY_IDS.map((id) => summary.byCategory[id] ?? 0), 1);
   return (
     <div className={styles.budget}>
       {budgetLimit > 0 && (
@@ -25,7 +25,7 @@ export function BudgetArea({ summary, budgetLimit }: { summary: BudgetSummary; b
         </div>
       )}
       <div className={styles.budgetRows}>
-        {ITEM_CATEGORY_IDS.map((id) => {
+        {BUDGET_CATEGORY_IDS.map((id) => {
           const cat = categoryById(id)!;
           const value = summary.byCategory[id] ?? 0;
           return (

@@ -123,6 +123,9 @@ export const PACKAGE_CATEGORIES: CategoryStyle[] = [
 /** Áreas que guardam itens com custo (8 = cronograma e 9 = orçamento são telas próprias). */
 export const ITEM_CATEGORY_IDS = [1, 2, 3, 4, 5, 6, 7, 10, 11];
 
+/** Etapa 2c2: áreas que somam no orçamento. O Checklist (10) é lista de tarefas, sem valor. */
+export const BUDGET_CATEGORY_IDS = [1, 2, 3, 4, 5, 6, 7, 11];
+
 // Etapa 2a: o calendário (id 8) aparece como área 1 e as áreas 1..7 descem uma posição.
 // O id gravado no banco (category_id) não muda.
 export function areaNumber(id: number): number {

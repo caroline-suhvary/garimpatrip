@@ -932,6 +932,7 @@ function wikiHtmlToText(html: string): string {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/\[editar\]/gi, " ")
+    .replace(/\[\s*editar[^\]]*\]/gi, " ") // Etapa 2c2: [ editar | editar código ]
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -1052,7 +1053,7 @@ export async function searchWeb(destination: string): Promise<SearchResponse> {
           const selected = group.section[0];
           if (!selected) continue;
           try {
-            const detailUrl = `https://pt.wikivoyage.org/w/api.php?action=parse&format=json&pageid=${page.pageid}&section=${encodeURIComponent(selected.index)}&prop=text&origin=*`;
+            const detailUrl = `https://pt.wikivoyage.org/w/api.php?action=parse&format=json&pageid=${page.pageid}&section=${encodeURIComponent(selected.index)}&prop=text&disabletoc=1&disableeditsection=1&origin=*` /* Etapa 2c2: sem índice */;
             const detail = await getJson<{
               parse?: { text?: { "*"?: string } };
             }>(detailUrl, {
