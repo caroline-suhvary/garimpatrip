@@ -22,6 +22,8 @@ import {
   BookmarkPlus,
   ArrowRight,
   TrendingDown,
+  Utensils,
+  ChevronDown,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTrips } from "@/hooks/useTrips";
@@ -35,6 +37,9 @@ import styles from "@/styles/Discover.module.css";
 
 const DEFAULT_ORIGIN = "São Paulo (GRU)";
 const DEFAULT_DESTINATION = "Paraty, Brasil";
+// Etapa 2c: "Mostrar mais" nos Passeios e no Onde comer (15 primeiros, depois +10)
+const FIRST_PAGE = 15;
+const PAGE_STEP = 10;
 
 interface DiscoverData {
   origin: string;
@@ -43,6 +48,7 @@ interface DiscoverData {
   flights: SearchResponse;
   hotels: SearchResponse;
   tours: SearchResponse;
+  food?: SearchResponse;
   transport: SearchResponse;
   web: SearchResponse;
   results: SearchResult[];
@@ -80,9 +86,16 @@ export function DiscoverClient({
 
   const [data, setData] = useState<DiscoverData | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "all" | "flights" | "transport" | "hotels" | "tours" | "web"
+    "all" | "flights" | "transport" | "hotels" | "tours" | "food" | "web"
   >("all");
   const [searching, setSearching] = useState(false);
+  const [toursVisible, setToursVisible] = useState(FIRST_PAGE);
+  const [foodVisible, setFoodVisible] = useState(FIRST_PAGE);
+  // nova busca volta a mostrar só os 15 primeiros
+  useEffect(() => {
+    setToursVisible(FIRST_PAGE);
+    setFoodVisible(FIRST_PAGE);
+  }, [data]);
   // Restaura busca anterior do sessionStorage se tiver menos de 1 hora
   useEffect(() => {
     try {
@@ -357,6 +370,10 @@ export function DiscoverClient({
             const raw = row.meta_details?.raw_payload;
             if (raw?.place_id) keys.add(`geo-${raw.place_id}`);
             if (raw?.xid) keys.add(`tour-${raw.xid}`);
+            // Etapa 2c: o id do resultado (otm-..., geo-...) para o selo "Guardado"
+            if (raw?.xid) keys.add(`otm-${raw.xid}`);
+            const resultId = row.meta_details?.result_id;
+            if (resultId) keys.add(String(resultId));
           });
           setSavedUrls(keys);
         }
@@ -493,6 +510,18 @@ export function DiscoverClient({
       address = String(raw.address).slice(0, 300);
     } else if (raw.destination_iata) {
       address = `Aeroporto de ${cleanDest} (${raw.destination_iata})`;
+    } else if (
+      lat != null &&
+      lon != null &&
+      (item.category === "tour" || item.category === "food" || item.category === "hotel")
+    ) {
+      // Etapa 2c: a OpenTripMap só traz o ponto no mapa; o endereço vem dele
+      try {
+        const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`);
+        const j = await r.json();
+        if (j?.address) address = String(j.address).slice(0, 300);
+      } catch {}
+      if (!address) address = `${item.title}, ${cleanDest}`;
     } else if (item.category === "hotel" || item.category === "tour") {
       address = `${item.title}, ${cleanDest}`;
     }
@@ -517,6 +546,7 @@ export function DiscoverClient({
         longitude: lon,
         place_id: placeId,
         meta_details: {
+          result_id: item.id || null,
           provider: item.source,
           category_code: item.category,
           source_type: item.source_type,
@@ -577,6 +607,9 @@ export function DiscoverClient({
   const transportList = data?.transport?.results || [];
   const hotelsList = data?.hotels?.results || [];
   const toursList = data?.tours?.results || [];
+  const foodList = data?.food?.results || [];
+  const isSaved = (item: SearchResult) =>
+    savedUrls.has(item.id) || (!!item.url && savedUrls.has(item.url));
   const webList = data?.web?.results || [];
   const webNotice = data?.web?.notice;
   const isWebDegraded = data?.web?.degraded;
@@ -766,6 +799,11 @@ export function DiscoverClient({
               className={activeTab === "tours" ? styles.tabActive : styles.tab}
               onClick={() => setActiveTab("tours")}>
               <Ticket size={16} /> Passeios & Experiências ({toursList.length})
+            </button>
+            <button
+              className={activeTab === "food" ? styles.tabActive : styles.tab}
+              onClick={() => setActiveTab("food")}>
+              <Utensils size={16} /> Onde comer ({foodList.length})
             </button>
             <button
               className={activeTab === "web" ? styles.tabActive : styles.tab}
@@ -1053,10 +1091,10 @@ export function DiscoverClient({
               <div className={styles.sectionHeader}>
                 <div className={styles.sectionTitleGroup}>
                   <Ticket className={styles.sectionIcon} />
-                  <h2>Passeios, Ingressos & Atrações Culturais</h2>
+                  <h2>Passeios, Ingressos & Atrações</h2>
                 </div>
                 <span className={styles.sectionBadge}>
-                  GetYourGuide, Civitatis & OpenTripMap
+                  Cultura e natureza até 30 km do centro
                 </span>
               </div>
 
@@ -1105,8 +1143,8 @@ export function DiscoverClient({
               )}
 
               <div className={styles.grid}>
-                {toursList.map((tour) => {
-                  const saved = savedUrls.has(tour.id || tour.url || "");
+                {toursList.slice(0, toursVisible).map((tour) => {
+                  const saved = isSaved(tour);
                   return (
                     <div key={tour.id} className={styles.card}>
                       <div className={styles.cardHeader}>
@@ -1146,6 +1184,146 @@ export function DiscoverClient({
                   );
                 })}
               </div>
+
+              {/* Etapa 2c: mostra 15 e abre de 10 em 10 */}
+              {toursList.length > toursVisible && (
+                <div className={styles.showMoreRow}>
+                  <button
+                    type="button"
+                    className={styles.showMoreBtn}
+                    onClick={() => setToursVisible((v) => v + PAGE_STEP)}>
+                    <ChevronDown size={16} /> Mostrar mais resultados (
+                    {toursList.length - toursVisible} restantes)
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Etapa 2c: SEÇÃO ONDE COMER (restaurantes e cafés) */}
+          {(activeTab === "all" || activeTab === "food") && (
+            <section className={styles.sectionBlock}>
+              <div className={styles.sectionHeader}>
+                <div className={styles.sectionTitleGroup}>
+                  <Utensils className={styles.sectionIcon} />
+                  <h2>Onde comer</h2>
+                </div>
+                <span className={styles.sectionBadge}>
+                  Restaurantes & cafés • Geoapify
+                </span>
+              </div>
+
+              <div className={styles.aggregatorsBox}>
+                <span className={styles.aggregatorsTitle}>
+                  Mais restaurantes em {cleanDest}:
+                </span>
+                <div className={styles.aggregatorsRow}>
+                  <a
+                    href={
+                      data.food?.fallbackUrls?.tripadvisor ||
+                      `https://www.tripadvisor.com.br/Search?q=${encodeURIComponent("restaurantes " + cleanDest)}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.aggregatorBtn}>
+                    <ExternalLink size={14} /> Tripadvisor
+                  </a>
+                  <a
+                    href={
+                      data.food?.fallbackUrls?.googleMaps ||
+                      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("restaurantes em " + cleanDest)}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.aggregatorBtn}>
+                    <ExternalLink size={14} /> Google Maps
+                  </a>
+                </div>
+              </div>
+
+              {data.food?.notice && (
+                <div className={styles.noticeCard}>
+                  <AlertCircle size={20} className={styles.noticeIcon} />
+                  <p>{data.food.notice}</p>
+                </div>
+              )}
+              {!data.food?.notice && foodList.length === 0 && (
+                <div className={styles.noticeCard}>
+                  <AlertCircle size={20} className={styles.noticeIcon} />
+                  <p>
+                    Nenhum restaurante mapeado perto do centro de {cleanDest}.
+                    Use os links acima.
+                  </p>
+                </div>
+              )}
+
+              <div className={styles.grid}>
+                {foodList.slice(0, foodVisible).map((place) => {
+                  const saved = isSaved(place);
+                  const raw = (place.raw || {}) as Record<string, unknown>;
+                  const cats = Array.isArray(raw.categories)
+                    ? (raw.categories as string[])
+                    : [];
+                  const isCafe = cats.some((c) => c.startsWith("catering.cafe"));
+                  const mapUrl =
+                    typeof raw.map_url === "string" ? raw.map_url : null;
+                  const website =
+                    typeof raw.website === "string" ? raw.website : null;
+                  return (
+                    <div key={place.id} className={styles.card}>
+                      <div className={styles.cardHeader}>
+                        <span className={styles.sourceTag}>
+                          {isCafe ? "Café" : "Restaurante"}
+                        </span>
+                      </div>
+                      <h3 className={styles.cardTitle}>{place.title}</h3>
+                      <p className={styles.cardDesc}>{place.description}</p>
+                      <div className={styles.cardActions}>
+                        {mapUrl && (
+                          <a
+                            href={mapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={styles.actionBtnPrimary}>
+                            <MapPin size={15} />
+                            <span>Mapa</span>
+                          </a>
+                        )}
+                        {website && (
+                          <a
+                            href={website}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={styles.actionBtnSecondary}>
+                            <ExternalLink size={15} />
+                            <span>Site</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className={saved ? styles.savedBtn : styles.saveBtn}
+                          onClick={() => saveToPackage(place)}
+                          disabled={saved}>
+                          <BookmarkPlus size={16} />
+                          <span>{getSaveLabel(saved)}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {foodList.length > foodVisible && (
+                <div className={styles.showMoreRow}>
+                  <button
+                    type="button"
+                    className={styles.showMoreBtn}
+                    onClick={() => setFoodVisible((v) => v + PAGE_STEP)}>
+                    <ChevronDown size={16} /> Mostrar mais resultados (
+                    {foodList.length - foodVisible} restantes)
+                  </button>
+                </div>
+              )}
             </section>
           )}
 

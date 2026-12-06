@@ -4,6 +4,7 @@ import {
   searchFlights,
   searchHotels,
   searchTours,
+  searchFood, // Etapa 2c
   searchTransport,
   searchWeb,
 } from '@/lib/providers';
@@ -24,12 +25,13 @@ export async function GET(request: Request) {
   }
 
   // Executa todas as buscas em paralelo para máxima velocidade
-  const [flightsRes, hotelsRes, toursRes, transportRes, webRes] = await Promise.allSettled([
+  const [flightsRes, hotelsRes, toursRes, transportRes, webRes, foodRes] = await Promise.allSettled([
     searchFlights(origin, destination, month || undefined),
     searchHotels(destination),
     searchTours(destination),
     searchTransport(destination, origin),
     searchWeb(destination),
+    searchFood(destination),
   ]);
 
   const flights: SearchResponse = flightsRes.status === 'fulfilled' ? flightsRes.value : { results: [] };
@@ -37,12 +39,14 @@ export async function GET(request: Request) {
   const tours: SearchResponse = toursRes.status === 'fulfilled' ? toursRes.value : { results: [] };
   const transport: SearchResponse = transportRes.status === 'fulfilled' ? transportRes.value : { results: [] };
   const web: SearchResponse = webRes.status === 'fulfilled' ? webRes.value : { results: [] };
+  const food: SearchResponse = foodRes.status === 'fulfilled' ? foodRes.value : { results: [] };
 
   // Combina todos os resultados mantendo lista única para compatibilidade
   const allResults: SearchResult[] = [
     ...(flights.results || []),
     ...(hotels.results || []),
     ...(tours.results || []),
+    ...(food.results || []),
     ...(transport.results || []),
     ...(web.results || []),
   ];
@@ -54,6 +58,7 @@ export async function GET(request: Request) {
     flights,
     hotels,
     tours,
+    food,
     transport,
     web,
     results: allResults,

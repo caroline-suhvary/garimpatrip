@@ -809,3 +809,28 @@
 .createTripBtnAlt:hover {
   background: #b45309;
 }
+
+/* Etapa 2c: botão "Mostrar mais resultados" */
+.showMoreRow {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.25rem;
+}
+.showMoreBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.2rem;
+  background: #ffffff;
+  color: #1f2937;
+  border: 1px solid #d6cfc2;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.showMoreBtn:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}

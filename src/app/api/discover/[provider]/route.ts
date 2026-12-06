@@ -1,9 +1,10 @@
-// GET /api/discover/flights|hotels|tours|transport|web?origin=...&destination=...&month=AAAA-MM
+// Etapa 2c: fonte "food" (Onde comer)
+// GET /api/discover/flights|hotels|tours|food|transport|web?origin=...&destination=...&month=AAAA-MM
 import { NextResponse } from 'next/server';
-import { searchFlights, searchHotels, searchTours, searchTransport, searchWeb } from '@/lib/providers';
+import { searchFlights, searchHotels, searchTours, searchFood, searchTransport, searchWeb } from '@/lib/providers';
 import type { SearchResponse } from '@/types';
 
-const PROVIDERS = ['flights', 'hotels', 'tours', 'transport', 'web'] as const;
+const PROVIDERS = ['flights', 'hotels', 'tours', 'food', 'transport', 'web'] as const;
 type Provider = (typeof PROVIDERS)[number];
 
 function clean(value: string | null, max = 80): string {
@@ -35,6 +36,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ provider: s
       break;
     case 'tours':
       data = await searchTours(destination);
+      break;
+    case 'food':
+      data = await searchFood(destination);
       break;
     case 'transport':
       data = await searchTransport(destination, origin);

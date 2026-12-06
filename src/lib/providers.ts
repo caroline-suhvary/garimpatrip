@@ -50,7 +50,8 @@ function failed(provider: string): SearchResponse {
   };
 }
 
-async function logApiTelemetry(
+// Etapa 2c: exportada para a rota /api/geo/reverse registrar o uso da Geoapify
+export async function logApiTelemetry(
   provider: string,
   action: string,
   status: string,
@@ -195,6 +196,7 @@ async function geoapifyPlaces(
   categories: string,
   category: SearchResult["category"],
   label: string,
+  opts: { radius?: number; limit?: number } = {},
 ): Promise<SearchResponse> {
   const key = process.env.GEOAPIFY_API_KEY;
   if (!key) return missingKey("GEOAPIFY_API_KEY");
@@ -204,7 +206,7 @@ async function geoapifyPlaces(
     const point = await geocode(clean);
     if (!point)
       return { results: [], notice: `Não encontramos "${clean}" no mapa.` };
-    const url = `https://api.geoapify.com/v2/places?categories=${categories}&filter=circle:${point.lon},${point.lat},8000&bias=proximity:${point.lon},${point.lat}&limit=12&lang=pt&apiKey=${key}`;
+    const url = `https://api.geoapify.com/v2/places?categories=${categories}&filter=circle:${point.lon},${point.lat},${opts.radius ?? 8000}&bias=proximity:${point.lon},${point.lat}&limit=${opts.limit ?? 12}&lang=pt&apiKey=${key}`;
     const data = await getJson<{ features?: GeoapifyPlace[] }>(url);
     const results = (data.features ?? [])
       .filter((f) => f.properties.name)
@@ -233,6 +235,7 @@ async function geoapifyPlaces(
           url: p.website || fallbackUrl,
           raw: {
             place_id: p.place_id,
+            address: p.formatted || null,
             lat: p.lat,
             lon: p.lon,
             map_url: gmapsSearchUrl,
@@ -444,6 +447,81 @@ export async function searchHotels(
 // -----------------------------------------------------------------------------
 // PASSEIOS & EXPERIÊNCIAS (OpenTripMap corrigida + Agregadores)
 // -----------------------------------------------------------------------------
+// Etapa 2c: raio maior para todos os destinos, natureza (praias, ilhas,
+// cachoeiras, mirantes) misturada com cultura, coordenadas no resultado e uma
+// lista maior para o botão "Mostrar mais" (tudo numa única consulta à API).
+const TOURS_RADIUS_M = 30000;
+const TOURS_MAX_RESULTS = 60;
+
+const OTM_KIND_PT: Record<string, string> = {
+  beaches: "praia",
+  islands: "ilha",
+  waterfalls: "cachoeira",
+  view_points: "mirante",
+  nature_reserves: "reserva natural",
+  national_parks: "parque nacional",
+  geological_formations: "formação natural",
+  mountain_peaks: "pico / montanha",
+  caves: "caverna",
+  gardens_and_parks: "parque / jardim",
+  natural: "natureza",
+  museums: "museu",
+  theatres_and_entertainments: "teatro / entretenimento",
+  churches: "igreja",
+  cathedrals: "catedral",
+  monasteries: "mosteiro",
+  religion: "religioso",
+  fortifications: "fortaleza",
+  lighthouses: "farol",
+  palaces: "palácio",
+  castles: "castelo",
+  monuments_and_memorials: "monumento",
+  historic_architecture: "arquitetura histórica",
+  architecture: "arquitetura",
+  bridges: "ponte",
+  archaeology: "arqueologia",
+  historic: "histórico",
+  cultural: "cultural",
+  urban_environment: "cidade",
+  zoos: "zoológico",
+  aquariums: "aquário",
+  amusements: "diversão",
+};
+
+const NATURE_KINDS = [
+  "natural",
+  "beaches",
+  "islands",
+  "waterfalls",
+  "view_points",
+  "nature_reserves",
+  "national_parks",
+  "geological_formations",
+  "mountain_peaks",
+  "caves",
+  "gardens_and_parks",
+  "water",
+];
+
+function otmKindsPt(kinds: string): string {
+  const labels: string[] = [];
+  for (const k of kinds.split(",")) {
+    const t = OTM_KIND_PT[k.trim()];
+    if (t && !labels.includes(t)) labels.push(t);
+    if (labels.length >= 3) break;
+  }
+  return labels.length ? labels.join(", ") : "ponto turístico";
+}
+
+interface OtmPlace {
+  xid: string;
+  name: string;
+  kinds: string;
+  dist: number;
+  rate: number;
+  point?: { lon: number; lat: number };
+}
+
 export async function searchTours(
   destination: string,
 ): Promise<SearchResponse> {
@@ -462,14 +540,14 @@ export async function searchTours(
     return {
       results: [],
       notice:
-        "Configure OPENTRIPMAP_API_KEY no .env.local para carregar atrações culturais.",
+        "Configure OPENTRIPMAP_API_KEY no .env.local para carregar atrações.",
       fallbackUrls: aggregatorsUrls,
     };
   }
 
   const t0 = Date.now();
   try {
-    // CORREÇÃO CRUCIAL: Usar idioma 'en' pois 'pt' causa HTTP 400 na OpenTripMap
+    // Usar idioma 'en' pois 'pt' causa HTTP 400 na OpenTripMap
     const geo = await getJson<{ lat?: number; lon?: number; status?: string }>(
       `https://api.opentripmap.com/0.1/en/places/geoname?name=${encodeURIComponent(clean)}&apikey=${key}`,
     );
@@ -477,72 +555,118 @@ export async function searchTours(
     if (geo.lat === undefined || geo.lon === undefined) {
       return {
         results: [],
-        notice: `Não encontramos pontos turísticos mapeados para "${clean}" na OpenTripMap. Explore nos agregadores abaixo:`,
+        notice: `Não encontramos "${clean}" na OpenTripMap. Explore nos agregadores abaixo:`,
         fallbackUrls: aggregatorsUrls,
       };
     }
 
-    const places = await getJson<
-      Array<{
-        xid: string;
-        name: string;
-        kinds: string;
-        dist: number;
-        rate: number;
-      }>
-    >(
-      `https://api.opentripmap.com/0.1/en/places/radius?radius=12000&lon=${geo.lon}&lat=${geo.lat}&kinds=interesting_places&rate=2&format=json&limit=15&apikey=${key}`,
+    const places = await getJson<OtmPlace[]>(
+      `https://api.opentripmap.com/0.1/en/places/radius?radius=${TOURS_RADIUS_M}&lon=${geo.lon}&lat=${geo.lat}&kinds=interesting_places&rate=2&format=json&limit=300&apikey=${key}`,
     );
 
-    const results = places
-      .filter((p) => p.name && p.name.trim().length > 1)
-      .map<SearchResult>((p) => {
-        const placeName = p.name.trim();
-        const kindsReadable = p.kinds
-          .split(",")
-          .slice(0, 3)
-          .join(", ")
-          .replace(/_/g, " ");
-        const gygSearchUrl = `https://www.getyourguide.com.br/s/?q=${encodeURIComponent(`${placeName} ${clean}`)}`;
-        const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${placeName} ${clean}`)}`;
+    // Sem nomes repetidos; mais populares primeiro e, no empate, os mais perto.
+    const seen = new Set<string>();
+    const unique = (Array.isArray(places) ? places : []).filter((p) => {
+      const n = (p.name || "").trim().toLowerCase();
+      if (n.length < 2 || seen.has(n)) return false;
+      seen.add(n);
+      return true;
+    });
+    unique.sort((a, b) => (b.rate || 0) - (a.rate || 0) || a.dist - b.dist);
 
-        return {
-          id: `otm-${p.xid}`,
-          category: "tour",
-          source_type: "api_partner",
-          source: "OpenTripMap",
-          title: placeName,
-          description: `${kindsReadable} • ${(p.dist / 1000).toFixed(1)} km do centro`,
-          price: null,
-          currency: "BRL",
-          url: gygSearchUrl,
-          raw: {
-            xid: p.xid,
-            kinds: p.kinds,
-            rate: p.rate,
-            map_url: mapUrl,
-            ticket_search_url: gygSearchUrl,
-          },
-        };
-      });
+    // Intercala cultura e natureza para a praia não sumir atrás das igrejas.
+    const isNature = (p: OtmPlace) =>
+      p.kinds.split(",").some((k) => NATURE_KINDS.includes(k.trim()));
+    const nature = unique.filter(isNature);
+    const others = unique.filter((p) => !isNature(p));
+    const mixed: OtmPlace[] = [];
+    while (
+      mixed.length < TOURS_MAX_RESULTS &&
+      (nature.length > 0 || others.length > 0)
+    ) {
+      const a = others.shift();
+      if (a) mixed.push(a);
+      const b = nature.shift();
+      if (b && mixed.length < TOURS_MAX_RESULTS) mixed.push(b);
+    }
+
+    const results = mixed.map<SearchResult>((p) => {
+      const placeName = p.name.trim();
+      const gygSearchUrl = `https://www.getyourguide.com.br/s/?q=${encodeURIComponent(`${placeName} ${clean}`)}`;
+      const mapUrl = p.point
+        ? `https://www.google.com/maps/search/?api=1&query=${p.point.lat},${p.point.lon}`
+        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${placeName} ${clean}`)}`;
+
+      return {
+        id: `otm-${p.xid}`,
+        category: "tour",
+        source_type: "api_partner",
+        source: "OpenTripMap",
+        title: placeName,
+        description: `${otmKindsPt(p.kinds)} • ${(p.dist / 1000).toFixed(1)} km do centro`,
+        price: null,
+        currency: "BRL",
+        url: gygSearchUrl,
+        raw: {
+          xid: p.xid,
+          kinds: p.kinds,
+          rate: p.rate,
+          lat: p.point?.lat ?? null,
+          lon: p.point?.lon ?? null,
+          map_url: mapUrl,
+          ticket_search_url: gygSearchUrl,
+        },
+      };
+    });
 
     logApiTelemetry("opentripmap", "tours", "success", clean, Date.now() - t0, {
       count: results.length,
+      radius_m: TOURS_RADIUS_M,
     });
     return {
       results,
+      notice:
+        results.length === 0
+          ? `Nenhuma atração mapeada num raio de ${TOURS_RADIUS_M / 1000} km de ${clean}. Explore nos agregadores acima.`
+          : undefined,
       fallbackUrls: aggregatorsUrls,
     };
   } catch (err: any) {
+    const msg = String(err?.message || "");
     logApiTelemetry("opentripmap", "tours", "error", clean, Date.now() - t0, {
-      error: err.message,
+      error: msg,
     });
-    return {
-      results: [],
-      notice: `Não foi possível consultar a OpenTripMap agora. Explore passeios nos agregadores parceiros abaixo:`,
-      fallbackUrls: aggregatorsUrls,
-    };
+    let notice =
+      "Não foi possível consultar a OpenTripMap agora. Explore passeios nos agregadores parceiros acima.";
+    if (msg.includes("HTTP 429"))
+      notice =
+        "A OpenTripMap atingiu o limite de consultas por agora. Tente de novo mais tarde ou explore os agregadores acima.";
+    else if (msg.includes("HTTP 401") || msg.includes("HTTP 403"))
+      notice =
+        "A OpenTripMap recusou a chave de acesso (confira OPENTRIPMAP_API_KEY). Explore os agregadores acima.";
+    return { results: [], notice, fallbackUrls: aggregatorsUrls };
   }
+}
+
+// -----------------------------------------------------------------------------
+// Etapa 2c: ONDE COMER (Geoapify Places: restaurantes e cafés)
+// -----------------------------------------------------------------------------
+export async function searchFood(
+  destination: string,
+): Promise<SearchResponse> {
+  const clean = cleanCity(destination);
+  const resp = await geoapifyPlaces(
+    clean,
+    "catering.restaurant,catering.cafe",
+    "food",
+    "Restaurante",
+    { radius: 10000, limit: 45 },
+  );
+  resp.fallbackUrls = {
+    tripadvisor: `https://www.tripadvisor.com.br/Search?q=${encodeURIComponent("restaurantes " + clean)}`,
+    googleMaps: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("restaurantes em " + clean)}`,
+  };
+  return resp;
 }
 
 // -----------------------------------------------------------------------------
