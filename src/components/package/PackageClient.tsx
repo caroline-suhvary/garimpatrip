@@ -17,7 +17,7 @@ import { ConsolidatedTripMap } from "@/components/package/ConsolidatedTripMap";
 import { PACKAGE_CATEGORIES } from "@/lib/categories";
 import { summarizeBudget } from "@/lib/budget";
 import { formatBRL, formatDate, parseMoney } from "@/lib/format";
-import { getTripWindow, hotelsOutsideWindow, promptTripDates, validateDates } from "@/lib/tripDates";
+import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDates, tripCountdown, validateDates } from "@/lib/tripDates";
 import type { PackageItem, ScheduleItem } from "@/types";
 import styles from "@/styles/Package.module.css";
 
@@ -197,6 +197,9 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     items,
     Number(selectedTrip?.budget_limit ?? 0),
   );
+  // Etapa 1d: contagem regressiva e noites sem hospedagem
+  const countdown = tripCountdown(selectedTrip?.start_date, selectedTrip?.end_date);
+  const missingNights = nightsWithoutLodging(items);
 
   return (
     <main className="gt-page">
@@ -251,6 +254,9 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                   {formatDate(selectedTrip.end_date)} ·{" "}
                   {selectedTrip.travelers_count} viajante(s)
                 </span>
+                {countdown && (
+                  <span className={styles.countdown}>{countdown}</span>
+                )}
               </div>
               <div className={styles.summaryItem}>
                 <span className={styles.summaryLabel}>Teto</span>
@@ -318,6 +324,13 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                       />
                     )}
                     {cat.id === 7 && <CurrencyRates />}
+                    {cat.id === 2 && missingNights > 0 && (
+                      <p className={styles.lodgingGap}>
+                        {missingNights === 1
+                          ? "1 noite sem hospedagem informada"
+                          : `${missingNights} noites sem hospedagem informada`}
+                      </p>
+                    )}
                     {cat.id === 8 && supabase && (
                       <ScheduleArea
                         supabase={supabase}

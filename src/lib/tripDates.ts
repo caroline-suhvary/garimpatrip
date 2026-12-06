@@ -161,3 +161,43 @@ export function promptTripDates(
     cancel: { label: 'Manter do roteiro', onClick: () => {} },
   });
 }
+
+// Etapa 1d: contagem regressiva e noites sem hospedagem.
+const dayMs = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+const todayIso = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+};
+
+/** "Faltam 101 dias", "Falta 1 dia", "É hoje!", "Viagem em andamento", "Viagem encerrada" ou null. */
+export function tripCountdown(start?: string | null, end?: string | null): string | null {
+  const s = day(start);
+  if (!s) return null;
+  const today = dayMs(todayIso());
+  const diff = Math.round((dayMs(s) - today) / 86400000);
+  if (diff > 1) return `Faltam ${diff} dias`;
+  if (diff === 1) return 'Falta 1 dia';
+  if (diff === 0) return 'É hoje!';
+  const e = day(end);
+  if (e && dayMs(e) >= today) return 'Viagem em andamento';
+  return 'Viagem encerrada';
+}
+
+/** Noites entre a chegada ao destino e a partida do destino sem hospedagem informada. */
+export function nightsWithoutLodging(items: PackageItem[]): number {
+  const w = getTripWindow(items);
+  const arr = day(w.arrival);
+  const dep = day(w.departure);
+  if (!arr || !dep || dep <= arr) return 0;
+  const covered = new Set<number>();
+  items.forEach((i) => {
+    if (i.category_id !== 2) return;
+    const ci = day(i.start_at);
+    const co = day(i.end_at);
+    if (!ci || !co || co <= ci) return;
+    for (let t = dayMs(ci); t < dayMs(co); t += 86400000) covered.add(t);
+  });
+  let missing = 0;
+  for (let t = dayMs(arr); t < dayMs(dep); t += 86400000) if (!covered.has(t)) missing += 1;
+  return missing;
+}
