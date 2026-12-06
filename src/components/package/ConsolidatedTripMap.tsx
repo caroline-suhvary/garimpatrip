@@ -21,7 +21,7 @@ const CATEGORY_COLORS: Record<number, { bg: string; label: string }> = {
   2: { bg: "#3478c5", label: "Hospedagem" },
   3: { bg: "#ed8b26", label: "Passeios & Atrações" },
   4: { bg: "#8056b3", label: "Deslocamento Local" },
-  5: { bg: "#718096", label: "Documentação" },
+  5: { bg: "#718096", label: "Seguros e Outros Gastos" }, // Etapa 3c
   6: { bg: "#2c9a69", label: "Alimentação" },
   7: { bg: "#be8a18", label: "Câmbio" },
   8: { bg: "#e11d48", label: "Cronograma Diário" },
@@ -309,6 +309,7 @@ export function ConsolidatedTripMap({
           [2, "Hospedagens"],
           [3, "Passeios"],
           [4, "Deslocamento"],
+          [5, "Seguros e Outros"],
           [6, "Alimentação"],
           [11, "Dicas"],
         ].map(([id, label]) => {

@@ -1283,3 +1283,29 @@
   color: var(--text-dark);
   background: var(--bg-sand-300);
 }
+
+/* Etapa 3c */
+/* com os nomes em cima dos campos de preço, a linha alinha pela base */
+.itemControls {
+  align-items: flex-end;
+}
+.budgetCheck {
+  min-height: 34px;
+}
+.costField {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.costField > span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.costHint {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}

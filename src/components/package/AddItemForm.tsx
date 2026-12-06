@@ -98,7 +98,7 @@ export function AddItemForm({ categoryId, onAdd }: Props) {
           {more ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
           {more ? 'Menos detalhes' : 'Link e observação'}
         </button>
-        <input className={`gt-input ${styles.costInput}`} placeholder="R$" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} aria-label="Preço" />
+        <input className={`gt-input ${styles.costInput}`} placeholder="Previsto (R$)" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} aria-label="Valor previsto" /> {/* Etapa 3c */}
         <button type="submit" className="gt-btn gt-btn-dark gt-btn-sm" disabled={!title.trim() || saving} aria-label="Adicionar item">
           <Plus size={14} /> Adicionar
         </button>

@@ -101,8 +101,8 @@ export const PACKAGE_CATEGORIES: CategoryStyle[] = [
   {
     id: 10,
     code: "checklist",
-    title: "Checklist Final",
-    description: "Tudo que falta resolver antes de embarcar.",
+    title: "Checklist de Documentação", // Etapa 3c
+    description: "Documentos para levar: marque quando estiverem na bolsa.",
     badge: "Antes de Ir",
     bg: "var(--cat-checklist-bg)",
     border: "var(--cat-checklist-border)",
@@ -145,7 +145,7 @@ export const PACKAGE_AREAS: CategoryStyle[] = [...PACKAGE_CATEGORIES].sort(
 );
 
 /** Áreas cujos itens podem ser inseridos no calendário (só com endereço). */
-export const CALENDAR_CATEGORY_IDS = [3, 4, 6, 11];
+export const CALENDAR_CATEGORY_IDS = [3, 4, 5, 6, 11]; // Etapa 3c: Seguros e Outros Gastos (5) também
 
 /** Para qual área do pacote cada tipo de descoberta vai por padrão. */
 export const DEFAULT_PACKAGE_CATEGORY: Record<DiscoveryCategory, number> = {

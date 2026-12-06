@@ -544,7 +544,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                     {cat.id !== 8 && cat.id !== 9 && (
                       <>
                         <div className={styles.itemList}>
-                          {areaItems.length === 0 && (
+                          {areaItems.length === 0 && cat.id !== 10 && ( /* Etapa 3c */
                             <p className={styles.empty}>Nenhum item ainda.</p>
                           )}
                           {areaItems.map((it) => (
@@ -557,7 +557,13 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                             />
                           ))}
                         </div>
-                        {CALENDAR_CATEGORY_IDS.includes(cat.id) ? (
+                        {/* Etapa 3c: explicação dos dois campos de preço */}
+                        {cat.id !== 10 && areaItems.length > 0 && (
+                          <p className={styles.costHint}>
+                            O <strong>valor final</strong> prevalece. O <strong>previsto</strong> só conta quando o valor final está vazio.
+                          </p>
+                        )}
+                        {cat.id === 10 ? null : CALENDAR_CATEGORY_IDS.includes(cat.id) ? (
                           <AddItemForm
                             categoryId={cat.id}
                             onAdd={(payload) => addDetailedItem(cat.id, payload)}
@@ -588,7 +594,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                           {cat.id !== 10 && ( /* Etapa 2c2: Checklist sem valor */
                           <input
                             className={`gt-input ${styles.costInput}`}
-                            placeholder="R$"
+                            placeholder="Previsto (R$)"
                             inputMode="decimal"
                             value={draft.cost}
                             onChange={(e) =>

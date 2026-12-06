@@ -174,24 +174,31 @@ export function PackageItemRow({ item, onUpdate, onDelete, calendar }: Props) {
           <option value="pago">{item.category_id === 10 ? 'Feito' : 'Pago'}</option>
         </select>
         {item.category_id !== 10 && (<>
-        <input
-          className={`gt-input ${styles.costInput}`}
-          value={estimated}
-          inputMode="decimal"
-          placeholder="Orçado (R$)"
-          title="Valor orçado / previsto (R$)"
-          onChange={(e) => setEstimated(e.target.value)}
-          onBlur={() => saveCost({ estimated_cost: parseMoney(estimated) ?? 0 })}
-        />
-        <input
-          className={`gt-input ${styles.costInput}`}
-          value={finalCost}
-          inputMode="decimal"
-          placeholder="Pago (R$)"
-          title="Valor efetivamente pago (R$)"
-          onChange={(e) => setFinalCost(e.target.value)}
-          onBlur={() => saveCost({ final_cost: parseMoney(finalCost) })}
-        />
+        {/* Etapa 3c: nomes visíveis nos campos de preço */}
+        <label className={styles.costField}>
+          <span>Previsto</span>
+          <input
+            className={`gt-input ${styles.costInput}`}
+            value={estimated}
+            inputMode="decimal"
+            placeholder="R$"
+            title="Quanto você acha que vai custar. Só conta se o valor final estiver vazio."
+            onChange={(e) => setEstimated(e.target.value)}
+            onBlur={() => saveCost({ estimated_cost: parseMoney(estimated) ?? 0 })}
+          />
+        </label>
+        <label className={styles.costField}>
+          <span>Valor final</span>
+          <input
+            className={`gt-input ${styles.costInput}`}
+            value={finalCost}
+            inputMode="decimal"
+            placeholder="R$"
+            title="Quanto custou de verdade. Quando preenchido, prevalece sobre o previsto."
+            onChange={(e) => setFinalCost(e.target.value)}
+            onBlur={() => saveCost({ final_cost: parseMoney(finalCost) })}
+          />
+        </label>
         <label className={`${styles.budgetCheck} ${hasValue ? '' : styles.budgetCheckOff}`} title={hasValue ? 'Desmarque para o valor não entrar no Total previsto' : 'Preencha o valor para somar no orçamento'}>
           <input type="checkbox" checked={counted} disabled={!hasValue} onChange={(e) => setCounted(e.target.checked)} />
           <span>Somar no orçamento</span>

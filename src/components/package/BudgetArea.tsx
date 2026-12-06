@@ -48,7 +48,7 @@ export function BudgetArea({ summary, budgetLimit }: { summary: BudgetSummary; b
       )}
       <p className="gt-muted">
         Só entram no total os itens com “Somar no orçamento” marcado.{' '}
-        Estimado original: {formatBRL(summary.estimatedTotal)} · O total previsto usa o custo final quando você o preenche.
+        Soma dos previstos: {formatBRL(summary.estimatedTotal)} · Em cada item, o valor final prevalece; o previsto só conta quando o valor final está vazio. {/* Etapa 3c */}
       </p>
     </div>
   );

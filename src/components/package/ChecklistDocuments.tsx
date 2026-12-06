@@ -118,7 +118,7 @@ export function ChecklistDocuments({ items, domestic, onAdd, onUpdate, onDelete 
           <Plus size={14} />
         </button>
       </form>
-      <span className={styles.docTitle}>Tarefas</span>
+      {/* Etapa 3c: sem bloco de tarefas */}
     </div>
   );
 }

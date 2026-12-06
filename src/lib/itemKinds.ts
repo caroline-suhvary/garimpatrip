@@ -51,6 +51,7 @@ export function destOf(item: Pick<PackageItem, "meta_details">): DestPlace | nul
 export const AREA_FORM_TEXT: Record<number, { name: string; address: string }> = {
   3: { name: "Nome da atração (ex.: Cristo Redentor)", address: "Endereço da atração" },
   4: { name: "Descrição do deslocamento", address: "Endereço" },
+  5: { name: "Nome (ex.: Seguro viagem, chip de internet)", address: "Endereço (se for um lugar)" }, // Etapa 3c
   6: { name: "Restaurante, café ou bar (ex.: Casa da Feijoada)", address: "Endereço do restaurante" },
   11: { name: "Título da dica ou guia", address: "Endereço (se for um lugar)" },
 };
