@@ -292,3 +292,28 @@ button {
   white-space: nowrap;
   font-size: 0.8rem;
 }
+
+/* Etapa 2b: autocomplete de endereço (estava no Package.module.css e não chegava aqui) */
+.gt-location-autocomplete { position: relative; width: 100%; }
+.gt-location-field { position: relative; }
+.gt-location-field .gt-input { padding-right: 2rem; }
+.gt-location-clear {
+  position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.4rem; height: 1.4rem; border: 0; border-radius: 999px;
+  background: var(--bg-sand-200); color: var(--text-muted); cursor: pointer;
+}
+.gt-location-clear:hover { background: var(--bg-sand-300); }
+.gt-location-autocomplete small { display: block; color: var(--text-muted); margin-top: 0.25rem; font-size: 0.75rem; }
+.gt-location-suggestions {
+  position: absolute; z-index: 40; top: calc(100% + 2px); left: 0; right: 0;
+  margin: 0; padding: 0.25rem; list-style: none; background: #fff;
+  border: 1px solid var(--bg-sand-300); border-radius: 10px;
+  box-shadow: 0 8px 22px rgba(36, 28, 16, 0.14);
+}
+.gt-location-suggestions button {
+  width: 100%; text-align: left; border: 0; background: transparent;
+  padding: 0.55rem 0.65rem; cursor: pointer; color: var(--text-dark);
+  font: inherit; font-size: 0.85rem; border-radius: 8px;
+}
+.gt-location-suggestions button:hover { background: var(--bg-sand-50); }

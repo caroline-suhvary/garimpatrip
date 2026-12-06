@@ -8,6 +8,8 @@ import { parseMoney } from '@/lib/format';
 import type { PackageItem, PackageStatus, TripLeg } from '@/types';
 import styles from '@/styles/Package.module.css';
 import { LocationAutocomplete } from '@/components/package/LocationAutocomplete';
+import { ItemDetails } from '@/components/package/ItemDetails'; // Etapa 2b
+import { hasDetails } from '@/lib/itemKinds';
 
 interface Props {
   item: PackageItem;
@@ -77,7 +79,12 @@ export function PackageItemRow({ item, onUpdate, onDelete }: Props) {
           </a>
         )}
       </div>
-      <div className={styles.itemLocation}><LocationAutocomplete value={item.address} onSelect={(place) => onUpdate(item.id, place)} /></div>
+      {/* Etapa 2b: endereço simples só no Transporte e na Hospedagem; Passeios,
+          Deslocamento, Alimentação e Dicas têm os detalhes completos */}
+      {(isTransport || isHotel) && (
+        <div className={styles.itemLocation}><LocationAutocomplete value={item.address} onSelect={(place) => onUpdate(item.id, place)} /></div>
+      )}
+      {hasDetails(item.category_id) && <ItemDetails item={item} onUpdate={onUpdate} />}
 
       {isTransport && (
         <div className={styles.itemDates}>

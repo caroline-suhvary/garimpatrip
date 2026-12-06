@@ -510,3 +510,55 @@
   font-size: 0.85rem;
   line-height: 1.5;
 }
+
+/* Etapa 2b: formulário e detalhes dos itens que podem ir ao calendário */
+.detailForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.7rem;
+  border: 1px dashed var(--bg-sand-300);
+  border-radius: 12px;
+  background: var(--bg-sand-50);
+}
+.detailFormRow {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.detailFormRow .moreToggle { margin-right: auto; }
+.moreToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 0.15rem 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.moreToggle:hover { color: var(--brand-dark); text-decoration: underline; }
+.notesInput { resize: vertical; min-height: 2.6rem; font-size: 0.85rem; }
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.details .itemLocation { margin-top: 0; }
+.kindSelect { font-size: 0.82rem; padding: 0.4rem 0.6rem; }
+.calHintOn,
+.calHintOff {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.calHintOn { color: #17643a; }
+.calHintOff { color: var(--text-muted); font-style: italic; }

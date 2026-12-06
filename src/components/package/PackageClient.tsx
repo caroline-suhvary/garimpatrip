@@ -10,10 +10,11 @@ import { useTrips } from "@/hooks/useTrips";
 import { TripPicker } from "@/components/TripPicker";
 import { LoginRequired } from "@/components/LoginRequired";
 import { PackageItemRow } from "@/components/package/PackageItemRow";
+import { AddItemForm } from "@/components/package/AddItemForm"; // Etapa 2b
 import { BudgetArea } from "@/components/package/BudgetArea";
 import { CurrencyRates } from "@/components/package/CurrencyRates";
 import { ConsolidatedTripMap } from "@/components/package/ConsolidatedTripMap";
-import { PACKAGE_AREAS, areaNumber } from "@/lib/categories";
+import { CALENDAR_CATEGORY_IDS, PACKAGE_AREAS, areaNumber } from "@/lib/categories";
 import { summarizeBudget } from "@/lib/budget";
 import { formatBRL, formatDate, parseMoney } from "@/lib/format";
 import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDates, tripCountdown, validateDates } from "@/lib/tripDates";
@@ -177,6 +178,28 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     if (err) return setError(err.message);
     setItems((prev) => [...prev, data as PackageItem]);
     setDrafts((prev) => ({ ...prev, [categoryId]: { title: "", cost: "" } }));
+  };
+
+  // Etapa 2b: novo item com detalhes (nome, endereço, link, preço, observação)
+  const addDetailedItem = async (categoryId: number, payload: Partial<PackageItem>): Promise<boolean> => {
+    if (!supabase || !selectedId) return false;
+    const { data, error: err } = await supabase
+      .from("package_items")
+      .insert({ ...payload, trip_id: selectedId, category_id: categoryId })
+      .select("*")
+      .single();
+    if (err) {
+      toast.error("Não foi possível salvar o item.", { description: err.message, duration: 8000 });
+      return false;
+    }
+    setItems((prev) => [...prev, data as PackageItem]);
+    if (!payload.address && !(categoryId === 4 && (payload.meta_details as Record<string, unknown> | undefined)?.kind === "passe")) {
+      toast.info("Item salvo sem endereço.", {
+        duration: 6000,
+        description: "Ele fica no card. Para ir ao calendário, informe o endereço.",
+      });
+    }
+    return true;
   };
 
   if (!authLoading && !user) {
@@ -360,6 +383,12 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                             />
                           ))}
                         </div>
+                        {CALENDAR_CATEGORY_IDS.includes(cat.id) ? (
+                          <AddItemForm
+                            categoryId={cat.id}
+                            onAdd={(payload) => addDetailedItem(cat.id, payload)}
+                          />
+                        ) : (
                         <form
                           className={styles.addForm}
                           onSubmit={(e) => {
@@ -401,6 +430,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                             <Plus size={14} />
                           </button>
                         </form>
+                        )}
                       </>
                     )}
                   </section>
