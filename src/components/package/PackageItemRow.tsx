@@ -11,6 +11,7 @@ import { LocationAutocomplete } from '@/components/package/LocationAutocomplete'
 import { ItemDetails } from '@/components/package/ItemDetails'; // Etapa 2b
 import { hasDetails } from '@/lib/itemKinds';
 import { CalendarControl, type CalendarActions } from '@/components/package/CalendarControl'; // Etapa 2d
+import { inBudget } from '@/lib/budget'; // Etapa 3a (checkbox)
 
 interface Props {
   item: PackageItem;
@@ -77,6 +78,19 @@ export function PackageItemRow({ item, onUpdate, onDelete, calendar }: Props) {
     if (value === prev) return;
     const ok = await onUpdate(item.id, which === 'start' ? { start_at: value } : { end_at: value });
     if (ok === false) (which === 'start' ? setStartAt : setEndAt)(toInput(prev));
+  };
+
+  // Etapa 3a (checkbox): checkbox "Somar no orçamento" (guardado em meta_details.in_budget)
+  const meta = (item.meta_details ?? {}) as Record<string, unknown>;
+  const hasValue = Number(item.estimated_cost ?? 0) > 0 || Number(item.final_cost ?? 0) > 0;
+  const counted = hasValue && inBudget(item);
+  const setCounted = (v: boolean) => onUpdate(item.id, { meta_details: { ...meta, in_budget: v } });
+  /** Grava um valor; se o item estava sem valor e agora tem, marca "Somar no orçamento". */
+  const saveCost = (patch: Partial<PackageItem>) => {
+    const next = { estimated_cost: item.estimated_cost, final_cost: item.final_cost, ...patch };
+    const nowHasValue = Number(next.estimated_cost ?? 0) > 0 || Number(next.final_cost ?? 0) > 0;
+    if (!hasValue && nowHasValue) return onUpdate(item.id, { ...patch, meta_details: { ...meta, in_budget: true } });
+    return onUpdate(item.id, patch);
   };
 
   return (
@@ -167,7 +181,7 @@ export function PackageItemRow({ item, onUpdate, onDelete, calendar }: Props) {
           placeholder="Orçado (R$)"
           title="Valor orçado / previsto (R$)"
           onChange={(e) => setEstimated(e.target.value)}
-          onBlur={() => onUpdate(item.id, { estimated_cost: parseMoney(estimated) ?? 0 })}
+          onBlur={() => saveCost({ estimated_cost: parseMoney(estimated) ?? 0 })}
         />
         <input
           className={`gt-input ${styles.costInput}`}
@@ -176,8 +190,12 @@ export function PackageItemRow({ item, onUpdate, onDelete, calendar }: Props) {
           placeholder="Pago (R$)"
           title="Valor efetivamente pago (R$)"
           onChange={(e) => setFinalCost(e.target.value)}
-          onBlur={() => onUpdate(item.id, { final_cost: parseMoney(finalCost) })}
+          onBlur={() => saveCost({ final_cost: parseMoney(finalCost) })}
         />
+        <label className={`${styles.budgetCheck} ${hasValue ? '' : styles.budgetCheckOff}`} title={hasValue ? 'Desmarque para o valor não entrar no Total previsto' : 'Preencha o valor para somar no orçamento'}>
+          <input type="checkbox" checked={counted} disabled={!hasValue} onChange={(e) => setCounted(e.target.checked)} />
+          <span>Somar no orçamento</span>
+        </label>
         </>)}
         <button type="button" className="gt-btn gt-btn-danger gt-btn-sm" onClick={() => onDelete(item.id)} aria-label="Excluir item">
           <Trash2 size={13} />

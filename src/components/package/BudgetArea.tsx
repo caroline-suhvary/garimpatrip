@@ -39,7 +39,15 @@ export function BudgetArea({ summary, budgetLimit }: { summary: BudgetSummary; b
           );
         })}
       </div>
+      {/* Etapa 3a (checkbox) */}
+      {summary.excludedCount > 0 && (
+        <p className={styles.budgetExcluded}>
+          <strong>Fora do orçamento: {formatBRL(summary.excludedTotal)}</strong>{' '}
+          ({summary.excludedCount} {summary.excludedCount === 1 ? 'item desmarcado' : 'itens desmarcados'} em “Somar no orçamento”).
+        </p>
+      )}
       <p className="gt-muted">
+        Só entram no total os itens com “Somar no orçamento” marcado.{' '}
         Estimado original: {formatBRL(summary.estimatedTotal)} · O total previsto usa o custo final quando você o preenche.
       </p>
     </div>

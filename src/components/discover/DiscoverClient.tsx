@@ -349,8 +349,8 @@ export function DiscoverClient({
     transport: { id: 4, name: "Deslocamento Local" },
     hotel: { id: 2, name: "Hospedagem & Pousadas" },
     tour: { id: 3, name: "Passeios & Atrações" },
-    doc: { id: 5, name: "Documentação & Saúde" },
-    food: { id: 6, name: "Alimentação & Gastos" },
+    doc: { id: 5, name: "Seguros e Outros Gastos" }, // Etapa 3a (checkbox)
+    food: { id: 6, name: "Alimentação" }, // Etapa 3a (checkbox)
     web: { id: 11, name: "Dicas de Roteiro & Guias" },
     web_idea: { id: 11, name: "Dicas de Roteiro & Guias" },
   };

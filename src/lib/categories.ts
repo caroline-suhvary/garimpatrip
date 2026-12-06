@@ -51,9 +51,9 @@ export const PACKAGE_CATEGORIES: CategoryStyle[] = [
   {
     id: 5,
     code: "doc",
-    title: "Documentação & Saúde",
-    description: "Passaporte, vacinas obrigatórias e exigências oficiais.",
-    badge: "Órgãos Oficiais",
+    title: "Seguros e Outros Gastos", // Etapa 3a (checkbox)
+    description: "Seguro viagem, saúde, chip de internet e gastos que não cabem nas outras áreas.",
+    badge: "Gastos Gerais",
     bg: "var(--cat-doc-bg)",
     border: "var(--cat-doc-border)",
     color: "var(--cat-doc-text)",
@@ -61,8 +61,8 @@ export const PACKAGE_CATEGORIES: CategoryStyle[] = [
   {
     id: 6,
     code: "food",
-    title: "Alimentação & Gastos",
-    description: "Estimativa média por dia e custos de refeições.",
+    title: "Alimentação", // Etapa 3a (checkbox)
+    description: "Restaurantes, cafés, delivery e custos de refeições.",
     badge: "Média Colaborativa",
     bg: "var(--cat-food-bg)",
     border: "var(--cat-food-border)",
@@ -128,9 +128,14 @@ export const BUDGET_CATEGORY_IDS = [1, 2, 3, 4, 5, 6, 7, 11];
 
 // Etapa 2a: o calendário (id 8) aparece como área 1 e as áreas 1..7 descem uma posição.
 // O id gravado no banco (category_id) não muda.
+// Etapa 3a (checkbox): Dicas (11) vira a área 9, Orçamento (9) a 10 e Checklist (10) a 11,
+// para Orçamento e Checklist ficarem lado a lado.
 export function areaNumber(id: number): number {
   if (id === 8) return 1;
   if (id >= 1 && id <= 7) return id + 1;
+  if (id === 11) return 9;
+  if (id === 9) return 10;
+  if (id === 10) return 11;
   return id;
 }
 

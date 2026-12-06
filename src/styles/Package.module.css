@@ -1151,3 +1151,135 @@
 .area {
   overflow-wrap: anywhere;
 }
+
+/* Etapa 3a (checkbox) */
+.budgetCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.budgetCheck input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--text-dark);
+  cursor: pointer;
+}
+.budgetCheckOff {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.budgetCheckOff input {
+  cursor: not-allowed;
+}
+.budgetExcluded {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: var(--bg-sand-50);
+  border: 1px dashed var(--bg-sand-300);
+  font-size: 0.8rem;
+  color: var(--text-dark);
+}
+/* Orçamento em meia largura: nome e valor na linha, barra embaixo */
+.budgetRow {
+  grid-template-columns: 1fr auto;
+  row-gap: 0.3rem;
+}
+.budgetBarTrack {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+/* Etapa 3b (documentos) */
+.docBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+.docHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.docTitle {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.docCount {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.docList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.docRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  background: var(--bg-sand-50);
+  border: 1px solid var(--bg-sand-300);
+}
+.docRow label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--text-dark);
+  cursor: pointer;
+}
+.docRow input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--text-dark);
+  cursor: pointer;
+}
+.docDone {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+.docRowOff {
+  opacity: 0.45;
+}
+.docRowOff label,
+.docRowOff input[type="checkbox"] {
+  cursor: not-allowed;
+}
+.docHint {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.docRemove {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.15rem;
+  display: inline-flex;
+  border-radius: 6px;
+}
+.docRemove:hover {
+  color: var(--text-dark);
+  background: var(--bg-sand-300);
+}

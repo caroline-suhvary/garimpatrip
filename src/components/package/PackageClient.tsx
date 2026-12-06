@@ -19,6 +19,8 @@ import { summarizeBudget } from "@/lib/budget";
 import { formatBRL, formatDate, parseMoney } from "@/lib/format";
 import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDates, tripCountdown, validateDates } from "@/lib/tripDates";
 import { isDomesticTrip } from "@/lib/tripScope"; // Etapa 2c4
+import { ChecklistDocuments } from "@/components/package/ChecklistDocuments"; // Etapa 3b (documentos)
+import { isDocItem } from "@/lib/documents"; // Etapa 3b (documentos)
 import { calendarConflicts, calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2 / 2g
 import { WeekCalendar, type CalendarChange } from "@/components/package/WeekCalendar"; // Etapa 2e
 import type { CalendarActions } from "@/components/package/CalendarControl";
@@ -183,6 +185,22 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     if (err) return setError(err.message);
     setItems((prev) => [...prev, data as PackageItem]);
     setDrafts((prev) => ({ ...prev, [categoryId]: { title: "", cost: "" } }));
+  };
+
+  // Etapa 3b (documentos): linha de documento do Checklist (sem valor, sem endereço)
+  const addDocItem = async (payload: Partial<PackageItem>): Promise<boolean> => {
+    if (!supabase || !selectedId) return false;
+    const { data, error: err } = await supabase
+      .from("package_items")
+      .insert({ estimated_cost: 0, ...payload, trip_id: selectedId, category_id: 10 })
+      .select("*")
+      .single();
+    if (err) {
+      toast.error("Não foi possível salvar o documento.", { description: err.message, duration: 8000 });
+      return false;
+    }
+    setItems((prev) => [...prev, data as PackageItem]);
+    return true;
   };
 
   // Etapa 2b: novo item com detalhes (nome, endereço, link, preço, observação)
@@ -452,11 +470,12 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
             </div>
 
             <div className={styles.areas}>
-              {PACKAGE_AREAS.map((cat) => {
-                const areaItems = items.filter((i) => i.category_id === cat.id);
+              {[...PACKAGE_AREAS].sort((a, b) => areaNumber(a.id) - areaNumber(b.id)).map((cat) => { /* Etapa 3a (checkbox) */
+                // Etapa 3b (documentos): documentos do Checklist têm bloco próprio
+                const areaItems = items.filter((i) => i.category_id === cat.id && !isDocItem(i));
                 if (cat.id === 1) areaItems.sort(byLegAndDate); // Etapa 2c4
                 const draft = drafts[cat.id] ?? { title: "", cost: "" };
-                const wide = cat.id === 8 || cat.id === 9;
+                const wide = cat.id === 8; // Etapa 3a (checkbox): Orçamento ao lado do Checklist
                 return (
                   <section
                     key={cat.id}
@@ -513,6 +532,15 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                       />
                     )}
 
+                    {cat.id === 10 && (
+                      <ChecklistDocuments
+                        items={items.filter(isDocItem)}
+                        domestic={domestic}
+                        onAdd={addDocItem}
+                        onUpdate={updateItem}
+                        onDelete={deleteItem}
+                      />
+                    )}
                     {cat.id !== 8 && cat.id !== 9 && (
                       <>
                         <div className={styles.itemList}>

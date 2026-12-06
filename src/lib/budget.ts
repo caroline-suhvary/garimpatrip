@@ -11,6 +11,16 @@ export interface BudgetSummary {
   overBudget: boolean;
   usedPct: number;
   byCategory: Record<number, number>;
+  /** Etapa 3a (checkbox): itens com o checkbox desmarcado (não somam no total). */
+  excludedTotal: number;
+  excludedCount: number;
+}
+
+/** Etapa 3a (checkbox): o item soma no orçamento? Sim, a menos que a pessoa tenha desmarcado.
+ *  (Ao preencher um valor, o checkbox volta a ser marcado: ver PackageItemRow.) */
+export function inBudget(item: Pick<PackageItem, 'meta_details'>): boolean {
+  const meta = (item.meta_details ?? {}) as Record<string, unknown>;
+  return meta.in_budget !== false;
 }
 
 export function itemCost(item: Pick<PackageItem, 'final_cost' | 'estimated_cost'>): number {
@@ -23,8 +33,16 @@ export function summarizeBudget(items: PackageItem[], budgetLimit: number): Budg
   let paidTotal = 0;
   let projectedTotal = 0;
   const byCategory: Record<number, number> = {};
+  let excludedTotal = 0;
+  let excludedCount = 0;
   for (const it of items) {
     if (!BUDGET_CATEGORY_IDS.includes(it.category_id)) continue; // Etapa 2c2: Checklist não soma
+    if (!inBudget(it)) {
+      // Etapa 3a (checkbox): desmarcado pela pessoa
+      excludedTotal += itemCost(it);
+      excludedCount += 1;
+      continue;
+    }
     estimatedTotal += Number(it.estimated_cost ?? 0);
     const cost = itemCost(it);
     projectedTotal += cost;
@@ -41,5 +59,7 @@ export function summarizeBudget(items: PackageItem[], budgetLimit: number): Budg
     overBudget: limit > 0 && projectedTotal > limit,
     usedPct: limit > 0 ? Math.round((projectedTotal / limit) * 100) : 0,
     byCategory,
+    excludedTotal: r(excludedTotal),
+    excludedCount,
   };
 }
