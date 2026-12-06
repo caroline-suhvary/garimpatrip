@@ -19,6 +19,9 @@ import { summarizeBudget } from "@/lib/budget";
 import { formatBRL, formatDate, parseMoney } from "@/lib/format";
 import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDates, tripCountdown, validateDates } from "@/lib/tripDates";
 import { isDomesticTrip } from "@/lib/tripScope"; // Etapa 2c4
+import { calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2
+import { CalendarPreview } from "@/components/package/CalendarPreview"; // Etapa 2d
+import type { CalendarActions } from "@/components/package/CalendarControl";
 import type { PackageItem, ScheduleItem } from "@/types";
 import styles from "@/styles/Package.module.css";
 
@@ -204,6 +207,39 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     return true;
   };
 
+  // Etapa 2d: inserir no calendário / tirar do calendário (o item nunca é apagado)
+  const placeOnCalendar = async (item: PackageItem, date: string, time: string | null): Promise<boolean> => {
+    const days = calendarDays(items, selectedTrip);
+    if (!days.includes(date)) {
+      toast.error("Dia fora do período da viagem.", { description: "Escolha um dia entre a chegada ao destino e a partida do destino." });
+      return false;
+    }
+    // Etapa 2d2: horário antes da chegada ou depois da partida
+    const problem = timeProblemFor(timeLimits(items, date), time);
+    if (problem) {
+      toast.error(`${problem}.`, { description: "Escolha um horário entre a chegada ao destino e a partida do destino." });
+      return false;
+    }
+    const sameDay = String(item.cal_date || "").slice(0, 10) === date;
+    const order = sameDay && item.cal_order != null
+      ? item.cal_order
+      : items.filter((i) => String(i.cal_date || "").slice(0, 10) === date && i.id !== item.id)
+          .reduce((max, i) => Math.max(max, i.cal_order ?? 0), 0) + 1;
+    const ok = await updateItem(item.id, {
+      cal_date: date,
+      cal_time: time ? `${time}:00` : null,
+      cal_order: order,
+    });
+    if (ok) toast.success(`${item.title.slice(0, 60)} no calendário: ${dayLabel(date)}${time ? `, ${time}` : ""}.`);
+    return ok;
+  };
+
+  const removeFromCalendar = async (item: PackageItem): Promise<boolean> => {
+    const ok = await updateItem(item.id, { cal_date: null, cal_time: null, cal_order: null, cal_duration_min: null });
+    if (ok) toast.info("Saiu do calendário.", { description: `${item.title.slice(0, 60)} continua no card.` });
+    return ok;
+  };
+
   if (!authLoading && !user) {
     return (
       <main className="gt-page">
@@ -229,6 +265,9 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   const byLegAndDate = (a: PackageItem, b: PackageItem) =>
     legOrder(a) - legOrder(b) || String(a.start_at || "9999").localeCompare(String(b.start_at || "9999"));
   const domestic = isDomesticTrip(selectedTrip);
+  // Etapa 2d: dias do calendário (chegada ao destino -> partida do destino)
+  const tripDays = calendarDays(items, selectedTrip);
+  const calendarActions: CalendarActions = { days: tripDays, onPlace: placeOnCalendar, onRemove: removeFromCalendar, limits: (d) => timeLimits(items, d) };
 
   return (
     <main className="gt-page">
@@ -371,13 +410,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                       </p>
                     )}
                     {/* Etapa 2a: o cronograma antigo saiu; o calendário chega na Etapa 2c */}
-                    {cat.id === 8 && (
-                      <p className={styles.calendarSoon}>
-                        Em construção: em breve você vai arrastar passeios, refeições e
-                        deslocamentos para os dias da viagem. Transporte de ida e volta e
-                        hospedagem vão aparecer sozinhos.
-                      </p>
-                    )}
+                    {cat.id === 8 && <CalendarPreview days={tripDays} items={items} />}
                     {cat.id === 9 && (
                       <BudgetArea
                         summary={summary}
@@ -397,6 +430,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                               item={it}
                               onUpdate={updateItem}
                               onDelete={deleteItem}
+                              calendar={CALENDAR_CATEGORY_IDS.includes(cat.id) ? calendarActions : undefined}
                             />
                           ))}
                         </div>

@@ -10,11 +10,14 @@ import styles from '@/styles/Package.module.css';
 import { LocationAutocomplete } from '@/components/package/LocationAutocomplete';
 import { ItemDetails } from '@/components/package/ItemDetails'; // Etapa 2b
 import { hasDetails } from '@/lib/itemKinds';
+import { CalendarControl, type CalendarActions } from '@/components/package/CalendarControl'; // Etapa 2d
 
 interface Props {
   item: PackageItem;
   onUpdate: (id: string, patch: Partial<PackageItem>) => Promise<boolean> | boolean | void;
   onDelete: (id: string) => void;
+  /** Etapa 2d: dias da viagem e ações do calendário (só áreas que vão ao calendário) */
+  calendar?: CalendarActions;
 }
 
 const toText = (n: number | null) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
@@ -23,13 +26,20 @@ const toDateTimeInput = (v?: string | null) => (v ? v.replace(' ', 'T').slice(0,
 /** "2026-12-10T00:00:00" -> "2026-12-10" (campo só data) */
 const toDateInput = (v?: string | null) => (v ? v.slice(0, 10) : '');
 
-export function PackageItemRow({ item, onUpdate, onDelete }: Props) {
+export function PackageItemRow({ item, onUpdate, onDelete, calendar }: Props) {
   const [estimated, setEstimated] = useState(toText(item.estimated_cost));
   const [finalCost, setFinalCost] = useState(toText(item.final_cost));
 
   const isTransport = item.category_id === 1;
   const isHotel = item.category_id === 2;
   const toInput = isHotel ? toDateInput : toDateTimeInput;
+  // Etapa 2d: rótulo do endereço no Transporte Principal
+  const isFlight = (item.meta_details as Record<string, unknown> | undefined)?.category_code === 'flight';
+  const placeLabel = item.trip_leg === 'ida'
+    ? (isFlight ? 'Aeroporto de chegada no destino' : 'Local de chegada no destino')
+    : item.trip_leg === 'volta'
+      ? (isFlight ? 'Aeroporto de saída do destino' : 'Local de saída do destino')
+      : isHotel ? 'Endereço da hospedagem' : 'Endereço (opcional)';
   const [startAt, setStartAt] = useState(toInput(item.start_at));
   const [endAt, setEndAt] = useState(toInput(item.end_at));
 
@@ -82,9 +92,10 @@ export function PackageItemRow({ item, onUpdate, onDelete }: Props) {
       {/* Etapa 2b: endereço simples só no Transporte e na Hospedagem; Passeios,
           Deslocamento, Alimentação e Dicas têm os detalhes completos */}
       {(isTransport || isHotel) && (
-        <div className={styles.itemLocation}><LocationAutocomplete value={item.address} onSelect={(place) => onUpdate(item.id, place)} /></div>
+        <div className={styles.itemLocation}><span className={styles.fieldLabel}>{placeLabel}</span><LocationAutocomplete value={item.address} onSelect={(place) => onUpdate(item.id, place)} /></div>
       )}
       {hasDetails(item.category_id) && <ItemDetails item={item} onUpdate={onUpdate} />}
+      {hasDetails(item.category_id) && calendar && <CalendarControl item={item} calendar={calendar} />}
 
       {isTransport && (
         <div className={styles.itemDates}>

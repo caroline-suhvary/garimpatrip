@@ -3,9 +3,9 @@
 // Dicas & Guias: tipo (só deslocamento), endereço, destino, link, observação e
 // o aviso se o item pode ou não ir ao calendário (precisa de endereço).
 import React, { useEffect, useState } from 'react';
-import { CalendarCheck, CalendarX, ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { LocationAutocomplete } from '@/components/package/LocationAutocomplete';
-import { TRANSPORT_KINDS, calendarBlocker, destOf, kindOf, kindOption, normalizeUrl, type TransportKind } from '@/lib/itemKinds';
+import { TRANSPORT_KINDS, destOf, kindOf, kindOption, normalizeUrl, type TransportKind } from '@/lib/itemKinds';
 import type { PackageItem } from '@/types';
 import styles from '@/styles/Package.module.css';
 
@@ -38,7 +38,7 @@ export function ItemDetails({ item, onUpdate }: Props) {
     onUpdate(item.id, patch);
   };
 
-  const blocker = calendarBlocker(item);
+  // Etapa 2d: aviso de calendário agora fica no CalendarControl
 
   return (
     <div className={styles.details}>
@@ -95,10 +95,6 @@ export function ItemDetails({ item, onUpdate }: Props) {
         </>
       )}
 
-      <p className={blocker ? styles.calHintOff : styles.calHintOn}>
-        {blocker ? <CalendarX size={13} /> : <CalendarCheck size={13} />}
-        {blocker ?? 'Tem endereço: pode ir ao calendário (o botão chega em breve).'}
-      </p>
     </div>
   );
 }

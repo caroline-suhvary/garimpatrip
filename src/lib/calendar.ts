@@ -1,0 +1,89 @@
+// Etapa 2d: dias do calendário e textos de data.
+// Os dias vão da chegada ao destino (Ida) até a partida do destino (Volta).
+// Sem Ida/Volta, usa as datas do roteiro (as da pesquisa, provisórias).
+import type { PackageItem, Trip } from "@/types";
+import { getTripWindow } from "@/lib/tripDates";
+
+const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const day = (v?: string | null) => (v ? v.slice(0, 10) : null);
+const toUtc = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+const fromUtc = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/** Limite de dias exibidos (evita datas digitadas erradas gerarem centenas de dias). */
+const MAX_DAYS = 60;
+
+export function calendarDays(items: PackageItem[], trip?: Trip | null): string[] {
+  const w = getTripWindow(items);
+  let first = day(w.arrival);
+  let last = day(w.departure);
+  if (!first || !last) {
+    first = first || day(trip?.start_date);
+    last = last || day(trip?.end_date);
+  }
+  if (!first || !last || last < first) return [];
+  const days: string[] = [];
+  for (let t = toUtc(first); t <= toUtc(last) && days.length < MAX_DAYS; t += 86400000) days.push(fromUtc(t));
+  return days;
+}
+
+/** "2027-02-13" -> "Sáb 13/02" */
+export function dayLabel(iso?: string | null): string {
+  const d = day(iso);
+  if (!d) return "";
+  const wd = WEEKDAYS[new Date(toUtc(d)).getUTCDay()];
+  return `${wd} ${d.slice(8, 10)}/${d.slice(5, 7)}`;
+}
+
+/** "09:30:00" -> "09:30" */
+export const timeLabel = (v?: string | null) => (v ? v.slice(0, 5) : "");
+
+/** Ordena os itens de um dia: com horário primeiro (pelo horário), depois pela ordem. */
+export function sortDayItems(a: PackageItem, b: PackageItem): number {
+  const ta = a.cal_time || "99:99";
+  const tb = b.cal_time || "99:99";
+  return ta.localeCompare(tb) || (a.cal_order ?? 0) - (b.cal_order ?? 0);
+}
+
+/** Âncoras do dia (Ida, Volta e hospedagem), só para mostrar no calendário. */
+export function anchorsForDay(items: PackageItem[], iso: string): string[] {
+  const out: string[] = [];
+  items.forEach((i) => {
+    if (i.category_id === 1 && i.trip_leg === "ida" && day(i.end_at ?? i.start_at) === iso) {
+      const t = timeLabel((i.end_at ?? i.start_at ?? "").slice(11, 16));
+      out.push(`Chegada ao destino${t ? ` · ${t}` : ""}`);
+    }
+    if (i.category_id === 1 && i.trip_leg === "volta" && day(i.start_at) === iso) {
+      const t = timeLabel((i.start_at ?? "").slice(11, 16));
+      out.push(`Partida do destino${t ? ` · ${t}` : ""}`);
+    }
+    if (i.category_id === 2 && day(i.start_at) === iso) out.push(`Check-in: ${i.title}`);
+    if (i.category_id === 2 && day(i.end_at) === iso) out.push(`Check-out: ${i.title}`);
+  });
+  return out;
+}
+
+// Etapa 2d2: limite de horário no dia da chegada e no dia da partida.
+export interface TimeLimits {
+  /** Primeiro horário permitido (dia da chegada ao destino) */
+  min: string | null;
+  /** Último horário permitido (dia da partida do destino) */
+  max: string | null;
+}
+
+export function timeLimits(items: PackageItem[], date?: string | null): TimeLimits {
+  const d = day(date);
+  if (!d) return { min: null, max: null };
+  const w = getTripWindow(items);
+  const min = w.arrival && w.arrival.slice(0, 10) === d && w.arrival.length >= 16 ? w.arrival.slice(11, 16) : null;
+  const max = w.departure && w.departure.slice(0, 10) === d && w.departure.length >= 16 ? w.departure.slice(11, 16) : null;
+  return { min, max };
+}
+
+/** Texto do problema se o horário estiver antes da chegada ou depois da partida. */
+export function timeProblemFor(limits: TimeLimits, time?: string | null): string | null {
+  if (!time) return null;
+  const t = time.slice(0, 5);
+  if (limits.min && t < limits.min) return `Antes da chegada ao destino (${limits.min})`;
+  if (limits.max && t > limits.max) return `Depois da partida do destino (${limits.max})`;
+  return null;
+}

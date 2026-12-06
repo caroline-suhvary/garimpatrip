@@ -589,3 +589,131 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Etapa 2d: botão "Inserir no calendário", status do item e prévia do calendário */
+.calBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding-top: 0.2rem;
+}
+.calBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.calBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.calNote {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+.calStatusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+.calStatusOn,
+.calStatusOff {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--cat-schedule-border);
+  background: var(--cat-schedule-bg);
+  color: var(--cat-schedule-text);
+}
+.calStatusOff {
+  border-color: #e0a96d;
+  background: #fbe6cf;
+  color: #8a4b0f;
+}
+.calPicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.6rem;
+  border-radius: 10px;
+  background: var(--bg-sand-50);
+  border: 1px dashed var(--cat-schedule-border);
+}
+.calPickerActions {
+  display: flex;
+  gap: 0.4rem;
+}
+.calPreviewNote {
+  margin: 0 0 0.7rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.calDays {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.6rem;
+}
+.calDay {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem;
+  border-radius: 10px;
+  background: var(--bg-sand-50);
+  border: 1px solid var(--cat-schedule-border);
+  scroll-margin-top: 120px;
+}
+.calDayTitle {
+  font-size: 0.85rem;
+}
+.calAnchor {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.calEntry {
+  display: block;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.calEntry small {
+  opacity: 0.7;
+}
+.calEmpty {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+.fieldLabel {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+.calStatusRow .linkButton {
+  font-size: 0.78rem;
+}
+
+/* Etapa 2d2: aviso de horário fora da chegada / partida */
+.calTimeWarn {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #b4441b;
+}
