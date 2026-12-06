@@ -717,3 +717,244 @@
   font-weight: 700;
   color: #b4441b;
 }
+
+/* Etapa 2e: calendário estilo Roterin (dias lado a lado, rolagem horizontal) */
+.wkWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.wkTray {
+  padding: 0.55rem 0.65rem;
+  border-radius: 12px;
+  background: var(--bg-sand-50);
+  border: 1.5px dashed var(--cat-schedule-border);
+  transition: background 0.15s ease;
+}
+.wkTrayHead {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-dark);
+  cursor: pointer;
+  text-align: left;
+}
+.wkTrayToggle {
+  margin-left: auto;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+.wkTrayList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+.wkTrayList .wkCardWrap {
+  width: 190px;
+}
+.wkNav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.wkNavLabel {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.wkHint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+.wkGrid {
+  display: grid;
+  grid-auto-flow: column;
+  /* todos os dias numa linha só: viagem curta ocupa a largura toda,
+     viagem longa ganha barra de rolagem horizontal */
+  grid-auto-columns: minmax(200px, 1fr);
+  align-items: start;
+  gap: 0.6rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.6rem;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cat-schedule-border) transparent;
+}
+.wkGrid::-webkit-scrollbar {
+  height: 10px;
+}
+.wkGrid::-webkit-scrollbar-thumb {
+  background: var(--cat-schedule-border);
+  border-radius: 999px;
+}
+.wkGrid::-webkit-scrollbar-track {
+  background: var(--bg-sand-50);
+  border-radius: 999px;
+}
+.wkDay {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-height: 220px;
+  padding: 0.55rem;
+  border-radius: 12px;
+  background: var(--bg-sand-50);
+  border: 1px solid var(--cat-schedule-border);
+  scroll-snap-align: start;
+  scroll-margin-top: 120px;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+.wkOver {
+  background: var(--cat-schedule-bg);
+  box-shadow: 0 0 0 2px var(--cat-schedule-border) inset;
+}
+.wkDayHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--cat-schedule-border);
+  font-size: 0.86rem;
+}
+.wkDayHead span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.wkAnchor {
+  display: block;
+  padding: 0.25rem 0.45rem;
+  border-radius: 8px;
+  background: rgba(26, 24, 22, 0.06);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.wkList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  flex: 1;
+  min-height: 60px;
+}
+.wkDrop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 60px;
+  border-radius: 8px;
+  border: 1px dashed var(--cat-schedule-border);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+.wkCardWrap {
+  touch-action: manipulation;
+  cursor: grab;
+}
+.wkCardWrap:active {
+  cursor: grabbing;
+}
+.wkCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  user-select: none;
+}
+.wkCardCompact {
+  padding: 0.35rem 0.5rem;
+}
+.wkCardOverlay {
+  box-shadow: 0 10px 24px rgba(26, 24, 22, 0.22);
+  transform: rotate(-1.5deg);
+  cursor: grabbing;
+  max-width: 220px;
+}
+.wkCardTop {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.wkGrip {
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+.wkTime {
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.wkActions {
+  display: inline-flex;
+  gap: 0.15rem;
+  margin-left: auto;
+}
+.wkActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.55);
+  color: inherit;
+  cursor: pointer;
+}
+.wkActions button:hover {
+  background: #fff;
+}
+.wkTitle {
+  font-weight: 700;
+  word-break: break-word;
+}
+.wkArea {
+  font-size: 0.68rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.wkEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+  padding: 0.45rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.7);
+  cursor: default;
+}
+.wkEditor label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .wkGrid {
+    grid-auto-columns: 86%;
+    scroll-snap-type: x mandatory;
+  }
+  .wkTrayList .wkCardWrap {
+    width: 100%;
+  }
+}

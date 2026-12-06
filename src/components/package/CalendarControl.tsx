@@ -55,8 +55,8 @@ export function CalendarControl({ item, calendar }: { item: PackageItem; calenda
   };
 
   const goToDay = () => {
-    const el = document.getElementById(`cal-day-${String(item.cal_date).slice(0, 10)}`) || document.getElementById('area-8');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Etapa 2e: o calendário semanal abre a semana do dia e rola até ele
+    window.dispatchEvent(new CustomEvent('garimpa:cal-goto', { detail: String(item.cal_date).slice(0, 10) }));
   };
 
   // Item que não pode ir ao calendário (sem endereço ou passe de transporte)

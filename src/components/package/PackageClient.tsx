@@ -20,7 +20,7 @@ import { formatBRL, formatDate, parseMoney } from "@/lib/format";
 import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDates, tripCountdown, validateDates } from "@/lib/tripDates";
 import { isDomesticTrip } from "@/lib/tripScope"; // Etapa 2c4
 import { calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2
-import { CalendarPreview } from "@/components/package/CalendarPreview"; // Etapa 2d
+import { WeekCalendar, type CalendarChange } from "@/components/package/WeekCalendar"; // Etapa 2e
 import type { CalendarActions } from "@/components/package/CalendarControl";
 import type { PackageItem, ScheduleItem } from "@/types";
 import styles from "@/styles/Package.module.css";
@@ -240,6 +240,42 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     return ok;
   };
 
+  // Etapa 2e: grava as mudanças do calendário semanal (arrastar, ordem, horário, duração).
+  // Só envia ao banco o que mudou de verdade. Se falhar, desfaz na tela.
+  const arrangeCalendar = async (changes: CalendarChange[]): Promise<boolean> => {
+    if (!supabase) return false;
+    const day = (v?: string | null) => (v ? String(v).slice(0, 10) : null);
+    const real = changes.filter((c) => {
+      const cur = items.find((i) => i.id === c.id);
+      if (!cur) return false;
+      if (day(cur.cal_date) !== day(c.cal_date)) return true;
+      if ((cur.cal_order ?? null) !== (c.cal_order ?? null)) return true;
+      if ("cal_time" in c && (cur.cal_time ?? null) !== (c.cal_time ?? null)) return true;
+      if ("cal_duration_min" in c && (cur.cal_duration_min ?? null) !== (c.cal_duration_min ?? null)) return true;
+      return false;
+    });
+    if (real.length === 0) return true;
+    const before = items;
+    const map = new Map(real.map((c) => [c.id, c]));
+    setItems((prev) => prev.map((i) => {
+      const c = map.get(i.id);
+      if (!c) return i;
+      const { id: _id, ...patch } = c;
+      return { ...i, ...patch };
+    }));
+    const results = await Promise.all(
+      real.map(({ id, ...patch }) => supabase.from("package_items").update(patch).eq("id", id)),
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      setItems(before);
+      toast.error("Não foi possível salvar o calendário.", { description: failed.error.message, duration: 8000 });
+      load();
+      return false;
+    }
+    return true;
+  };
+
   if (!authLoading && !user) {
     return (
       <main className="gt-page">
@@ -410,7 +446,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                       </p>
                     )}
                     {/* Etapa 2a: o cronograma antigo saiu; o calendário chega na Etapa 2c */}
-                    {cat.id === 8 && <CalendarPreview days={tripDays} items={items} />}
+                    {cat.id === 8 && <WeekCalendar days={tripDays} items={items} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} />}
                     {cat.id === 9 && (
                       <BudgetArea
                         summary={summary}

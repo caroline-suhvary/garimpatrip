@@ -87,3 +87,46 @@ export function timeProblemFor(limits: TimeLimits, time?: string | null): string
   if (limits.max && t > limits.max) return `Depois da partida do destino (${limits.max})`;
   return null;
 }
+
+// Etapa 2e: semana estilo Roterin (ordem, duração e semanas)
+/** Durações oferecidas no lápis do card (minutos). */
+export const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
+
+/** 90 -> "1h30", 45 -> "45 min", 120 -> "2h" */
+export function durationLabel(min?: number | null): string {
+  if (!min || min <= 0) return "";
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h === 0) return `${m} min`;
+  return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
+}
+
+/** Horário de término (início + duração), se couber no mesmo dia. */
+export function endTimeLabel(time?: string | null, min?: number | null): string {
+  if (!time || !min) return "";
+  const total = +time.slice(0, 2) * 60 + +time.slice(3, 5) + min;
+  if (total >= 24 * 60) return "";
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Ordem dos cards de um dia: a ordem escolhida pela pessoa (arrastar),
+ * mas os itens com horário sempre ficam em ordem cronológica entre si.
+ */
+export function orderDayItems(list: PackageItem[]): PackageItem[] {
+  const byOrder = [...list].sort(
+    (a, b) => (a.cal_order ?? 9999) - (b.cal_order ?? 9999) || String(a.created_at).localeCompare(String(b.created_at)),
+  );
+  const slots: number[] = [];
+  byOrder.forEach((i, n) => { if (i.cal_time) slots.push(n); });
+  const timed = slots.map((n) => byOrder[n]).sort((a, b) => String(a.cal_time).localeCompare(String(b.cal_time)));
+  slots.forEach((n, k) => { byOrder[n] = timed[k]; });
+  return byOrder;
+}
+
+/** Divide os dias da viagem em semanas de até 7 dias (a partir do primeiro dia). */
+export function weekChunks(days: string[]): string[][] {
+  const out: string[][] = [];
+  for (let n = 0; n < days.length; n += 7) out.push(days.slice(n, n + 7));
+  return out;
+}
