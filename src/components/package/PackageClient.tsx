@@ -10,11 +10,10 @@ import { useTrips } from "@/hooks/useTrips";
 import { TripPicker } from "@/components/TripPicker";
 import { LoginRequired } from "@/components/LoginRequired";
 import { PackageItemRow } from "@/components/package/PackageItemRow";
-import { ScheduleArea } from "@/components/package/ScheduleArea";
 import { BudgetArea } from "@/components/package/BudgetArea";
 import { CurrencyRates } from "@/components/package/CurrencyRates";
 import { ConsolidatedTripMap } from "@/components/package/ConsolidatedTripMap";
-import { PACKAGE_CATEGORIES } from "@/lib/categories";
+import { PACKAGE_AREAS, areaNumber } from "@/lib/categories";
 import { summarizeBudget } from "@/lib/budget";
 import { formatBRL, formatDate, parseMoney } from "@/lib/format";
 import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDates, tripCountdown, validateDates } from "@/lib/tripDates";
@@ -289,7 +288,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
             </div>
 
             <div className={styles.areas}>
-              {PACKAGE_CATEGORIES.map((cat) => {
+              {PACKAGE_AREAS.map((cat) => {
                 const areaItems = items.filter((i) => i.category_id === cat.id);
                 const draft = drafts[cat.id] ?? { title: "", cost: "" };
                 const wide = cat.id === 8 || cat.id === 9;
@@ -303,7 +302,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                       <span
                         className={styles.areaNumber}
                         style={{ background: cat.bg, color: cat.color }}>
-                        {cat.id}
+                        {areaNumber(cat.id)}
                       </span>
                       <div>
                         <h2 className={styles.areaTitle}>{cat.title}</h2>
@@ -331,14 +330,13 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                           : `${missingNights} noites sem hospedagem informada`}
                       </p>
                     )}
-                    {cat.id === 8 && supabase && (
-                      <ScheduleArea
-                        supabase={supabase}
-                        trip={selectedTrip}
-                        items={schedule}
-                        onChange={setSchedule}
-                        onError={setError}
-                      />
+                    {/* Etapa 2a: o cronograma antigo saiu; o calendário chega na Etapa 2c */}
+                    {cat.id === 8 && (
+                      <p className={styles.calendarSoon}>
+                        Em construção: em breve você vai arrastar passeios, refeições e
+                        deslocamentos para os dias da viagem. Transporte de ida e volta e
+                        hospedagem vão aparecer sozinhos.
+                      </p>
                     )}
                     {cat.id === 9 && (
                       <BudgetArea

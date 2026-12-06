@@ -2,7 +2,7 @@
 // Área 9: orçamento consolidado por área, comparado ao teto da viagem.
 import React from 'react';
 import type { BudgetSummary } from '@/lib/budget';
-import { ITEM_CATEGORY_IDS, categoryById } from '@/lib/categories';
+import { ITEM_CATEGORY_IDS, areaNumber, categoryById } from '@/lib/categories'; // Etapa 2a
 import { formatBRL } from '@/lib/format';
 import styles from '@/styles/Package.module.css';
 
@@ -30,7 +30,7 @@ export function BudgetArea({ summary, budgetLimit }: { summary: BudgetSummary; b
           const value = summary.byCategory[id] ?? 0;
           return (
             <div key={id} className={styles.budgetRow}>
-              <span className={styles.budgetName}>{id}. {cat.title}</span>
+              <span className={styles.budgetName}>{areaNumber(id)}. {cat.title}</span>
               <div className={styles.budgetBarTrack}>
                 <div className={styles.budgetBar} style={{ width: `${(value / max) * 100}%`, background: cat.border }} />
               </div>

@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useTrips } from '@/hooks/useTrips';
 import { TripPicker } from '@/components/TripPicker';
 import { LoginRequired } from '@/components/LoginRequired';
-import { DEFAULT_PACKAGE_CATEGORY, ITEM_CATEGORY_IDS, categoryById } from '@/lib/categories';
+import { DEFAULT_PACKAGE_CATEGORY, ITEM_CATEGORY_IDS, areaNumber, categoryById } from '@/lib/categories'; // Etapa 2a
 import { formatBRL, parseMoney } from '@/lib/format';
 import type { DiscoveryCategory, DiscoveryItem } from '@/types';
 import styles from '@/styles/Box.module.css';
@@ -189,7 +189,7 @@ export function BoxClient({ initialTripId, embedded = false }: { initialTripId?:
                         <div className={styles.transferPanel}>
                           <label className="gt-label">Enviar para a área
                             <select className="gt-input" value={transfer.categoryId} onChange={(e) => setTransfer({ id: item.id, categoryId: Number(e.target.value) })}>
-                              {ITEM_CATEGORY_IDS.map((id) => <option key={id} value={id}>{id}. {categoryById(id)?.title}</option>)}
+                              {ITEM_CATEGORY_IDS.map((id) => <option key={id} value={id}>{areaNumber(id)}. {categoryById(id)?.title}</option>)}
                             </select>
                           </label>
                           <div className="gt-row" style={{ gap: '0.5rem' }}>

@@ -94,6 +94,11 @@ export interface PackageItem {
   trip_leg?: TripLeg | null;
   start_at?: string | null;
   end_at?: string | null;
+  // Etapa 2a: posição no calendário (cal_date NULL = só no card)
+  cal_date?: string | null;
+  cal_time?: string | null;
+  cal_duration_min?: number | null;
+  cal_order?: number | null;
   created_at: string;
 }
 

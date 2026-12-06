@@ -81,8 +81,8 @@ export const PACKAGE_CATEGORIES: CategoryStyle[] = [
   {
     id: 8,
     code: "schedule",
-    title: "Cronograma Diário",
-    description: "Roteiro dia a dia, com plano B para dias de chuva.",
+    title: "Calendário da Viagem",
+    description: "Seus dias de viagem: passeios, refeições e deslocamentos no lugar certo.",
     badge: "Seu Roteiro",
     bg: "var(--cat-schedule-bg)",
     border: "var(--cat-schedule-border)",
@@ -122,6 +122,22 @@ export const PACKAGE_CATEGORIES: CategoryStyle[] = [
 
 /** Áreas que guardam itens com custo (8 = cronograma e 9 = orçamento são telas próprias). */
 export const ITEM_CATEGORY_IDS = [1, 2, 3, 4, 5, 6, 7, 10, 11];
+
+// Etapa 2a: o calendário (id 8) aparece como área 1 e as áreas 1..7 descem uma posição.
+// O id gravado no banco (category_id) não muda.
+export function areaNumber(id: number): number {
+  if (id === 8) return 1;
+  if (id >= 1 && id <= 7) return id + 1;
+  return id;
+}
+
+/** Áreas na ordem em que aparecem na tela (calendário primeiro). */
+export const PACKAGE_AREAS: CategoryStyle[] = [...PACKAGE_CATEGORIES].sort(
+  (a, b) => areaNumber(a.id) - areaNumber(b.id),
+);
+
+/** Áreas cujos itens podem ser inseridos no calendário (só com endereço). */
+export const CALENDAR_CATEGORY_IDS = [3, 4, 6, 11];
 
 /** Para qual área do pacote cada tipo de descoberta vai por padrão. */
 export const DEFAULT_PACKAGE_CATEGORY: Record<DiscoveryCategory, number> = {

@@ -16,7 +16,7 @@ import {
   Compass,
 } from "lucide-react";
 import { HeroSearch } from "@/components/home/HeroSearch";
-import { PACKAGE_CATEGORIES } from "@/lib/categories";
+import { PACKAGE_AREAS, areaNumber } from "@/lib/categories";
 import styles from "@/styles/Home.module.css";
 
 const ICONS = [
@@ -85,8 +85,9 @@ export default async function HomePage({
         </div>
 
         <div className={styles.bentoGrid}>
-          {PACKAGE_CATEGORIES.map((cat, i) => {
-            const Icon = ICONS[i] || Compass;
+          {/* Etapa 2a: calendário primeiro, nova numeração */}
+          {PACKAGE_AREAS.map((cat) => {
+            const Icon = ICONS[cat.id - 1] || Compass;
             return (
               <Link
                 key={cat.id}
@@ -102,7 +103,7 @@ export default async function HomePage({
                 <div>
                   <h3 className={styles.cardTitle}>
                     <span>
-                      {cat.id}. {cat.title}
+                      {areaNumber(cat.id)}. {cat.title}
                     </span>
                     <ArrowUpRight size={18} />
                   </h3>

@@ -498,3 +498,15 @@
   font-size: 0.78rem;
   font-weight: 700;
 }
+
+/* Etapa 2a: aviso do calendário em construção */
+.calendarSoon {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  background: var(--bg-sand-50);
+  border: 1px dashed var(--cat-schedule-border);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
