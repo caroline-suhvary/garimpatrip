@@ -19,6 +19,9 @@ import { summarizeBudget } from "@/lib/budget";
 import { formatBRL, formatDate, parseMoney } from "@/lib/format";
 import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDates, tripCountdown, validateDates } from "@/lib/tripDates";
 import { isDomesticTrip } from "@/lib/tripScope"; // Etapa 2c4
+import { useRates } from "@/hooks/useRates"; // Etapa 3d
+import { CurrencySelect } from "@/components/package/MoneyInput"; // Etapa 3d
+import { localCurrency, toBRL, tripCurrencies, withFx, type MoneyContext } from "@/lib/currency"; // Etapa 3d
 import { ChecklistDocuments } from "@/components/package/ChecklistDocuments"; // Etapa 3b (documentos)
 import { isDocItem } from "@/lib/documents"; // Etapa 3b (documentos)
 import { calendarConflicts, calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2 / 2g
@@ -48,8 +51,14 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [showRates, setShowRates] = useState(false); // Etapa 2c4
   const [drafts, setDrafts] = useState<
-    Record<number, { title: string; cost: string }>
+    Record<number, { title: string; cost: string; detail?: string; cur?: string }> // Etapa 3d
   >({});
+
+  // Etapa 3d: moedas do pacote (Real, Dólar e moeda local) e cotações do dia
+  const currencies = tripCurrencies(selectedTrip);
+  const destCurrency = localCurrency(selectedTrip);
+  const ratesState = useRates(destCurrency ? ["USD", destCurrency] : ["USD"]);
+  const money: MoneyContext = { currencies, rates: ratesState.rates };
 
   const load = useCallback(async () => {
     if (!supabase || !selectedId) {
@@ -172,19 +181,28 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   const addItem = async (categoryId: number) => {
     const draft = drafts[categoryId];
     if (!supabase || !selectedId || !draft?.title.trim()) return;
+    // Etapa 3d: Câmbio (7) guarda lembrete sem valor; nas outras áreas o valor pode vir em outra moeda
+    const isNote = categoryId === 7;
+    const conv = isNote ? { brl: 0, fx: null } : toBRL(parseMoney(draft.cost), draft.cur ?? "BRL", money.rates);
+    if ("error" in conv) {
+      toast.error("Não deu para converter o valor.", { description: conv.error, duration: 8000 });
+      return;
+    }
     const { data, error: err } = await supabase
       .from("package_items")
       .insert({
         trip_id: selectedId,
         category_id: categoryId,
         title: draft.title.trim().slice(0, 200),
-        estimated_cost: parseMoney(draft.cost) ?? 0,
+        estimated_cost: conv.brl ?? 0,
+        ...(isNote ? { notes: draft.detail?.trim() || null, meta_details: { in_budget: false, note: true } } : {}),
+        ...(conv.fx ? { meta_details: withFx({}, "est", conv.fx) } : {}),
       })
       .select("*")
       .single();
     if (err) return setError(err.message);
     setItems((prev) => [...prev, data as PackageItem]);
-    setDrafts((prev) => ({ ...prev, [categoryId]: { title: "", cost: "" } }));
+    setDrafts((prev) => ({ ...prev, [categoryId]: { title: "", cost: "", cur: prev[categoryId]?.cur } })); // Etapa 3d
   };
 
   // Etapa 3b (documentos): linha de documento do Checklist (sem valor, sem endereço)
@@ -492,7 +510,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                         <h2 className={styles.areaTitle}>{cat.title}</h2>
                         <p className={styles.areaDesc}>{cat.description}</p>
                       </div>
-                      {cat.id !== 8 && cat.id !== 9 && cat.id !== 10 && areaItems.length > 0 && (
+                      {cat.id !== 7 && cat.id !== 8 && cat.id !== 9 && cat.id !== 10 && areaItems.length > 0 && ( /* Etapa 3d */
                         <span className={styles.areaTotal}>
                           {formatBRL(summary.byCategory[cat.id] ?? 0)}
                         </span>
@@ -507,7 +525,9 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                       />
                     )}
                     {/* Etapa 2c4: viagem nacional -> câmbio recolhido */}
-                    {cat.id === 7 && (!domestic || showRates) && <CurrencyRates />}
+                    {cat.id === 7 && (!domestic || showRates) && ( /* Etapa 3d */
+                      <CurrencyRates rates={ratesState} local={destCurrency} domestic={domestic} placeName={String(selectedTrip.destination_city || "").split(",")[0].trim()} />
+                    )}
                     {cat.id === 7 && domestic && (
                       <p className={styles.domesticNote}>
                         Viagem nacional: não precisa de câmbio.{" "}
@@ -554,11 +574,12 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                               onUpdate={updateItem}
                               onDelete={deleteItem}
                               calendar={CALENDAR_CATEGORY_IDS.includes(cat.id) ? calendarActions : undefined}
+                              money={money} /* Etapa 3d */
                             />
                           ))}
                         </div>
                         {/* Etapa 3c: explicação dos dois campos de preço */}
-                        {cat.id !== 10 && areaItems.length > 0 && (
+                        {cat.id !== 10 && cat.id !== 7 && areaItems.length > 0 && ( /* Etapa 3d */
                           <p className={styles.costHint}>
                             O <strong>valor final</strong> prevalece. O <strong>previsto</strong> só conta quando o valor final está vazio.
                           </p>
@@ -567,6 +588,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                           <AddItemForm
                             categoryId={cat.id}
                             onAdd={(payload) => addDetailedItem(cat.id, payload)}
+                            money={money} /* Etapa 3d */
                           />
                         ) : (
                         <form
@@ -578,8 +600,8 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                           <input
                             className="gt-input"
                             placeholder={
-                              cat.id === 10
-                                ? "Ex.: Contratar seguro viagem"
+                              cat.id === 7 /* Etapa 3d */
+                                ? "Lembrete (ex.: Troquei R$ 6.000 por US$ 1.000)"
                                 : "Novo item"
                             }
                             value={draft.title}
@@ -591,10 +613,24 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                               }))
                             }
                           />
-                          {cat.id !== 10 && ( /* Etapa 2c2: Checklist sem valor */
+                          {cat.id === 7 && ( /* Etapa 3d: lembrete com detalhe, sem valor */
+                          <input
+                            className="gt-input"
+                            placeholder="Detalhe (opcional)"
+                            value={draft.detail ?? ""}
+                            maxLength={500}
+                            onChange={(e) =>
+                              setDrafts((p) => ({
+                                ...p,
+                                [cat.id]: { ...draft, detail: e.target.value },
+                              }))
+                            }
+                          />
+                          )}
+                          {cat.id !== 10 && cat.id !== 7 && ( /* Etapa 2c2: Checklist sem valor */
                           <input
                             className={`gt-input ${styles.costInput}`}
-                            placeholder="Previsto (R$)"
+                            placeholder={`Previsto (${(draft.cur ?? "BRL") === "BRL" ? "R$" : draft.cur})`} /* Etapa 3d */
                             inputMode="decimal"
                             value={draft.cost}
                             onChange={(e) =>
@@ -603,6 +639,13 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                                 [cat.id]: { ...draft, cost: e.target.value },
                               }))
                             }
+                          />
+                          )}
+                          {cat.id !== 7 && ( /* Etapa 3d */
+                          <CurrencySelect
+                            value={draft.cur ?? "BRL"}
+                            currencies={currencies}
+                            onChange={(c) => setDrafts((p) => ({ ...p, [cat.id]: { ...draft, cur: c } }))}
                           />
                           )}
                           <button

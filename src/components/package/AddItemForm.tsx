@@ -8,6 +8,9 @@ import { parseMoney } from '@/lib/format';
 import { LocationAutocomplete } from '@/components/package/LocationAutocomplete';
 import { AREA_FORM_TEXT, TRANSPORT_KINDS, kindOption, normalizeUrl, type TransportKind } from '@/lib/itemKinds';
 import type { PackageItem } from '@/types';
+import { toast } from 'sonner'; // Etapa 3d
+import { CurrencySelect } from '@/components/package/MoneyInput'; // Etapa 3d
+import { BRL_ONLY, toBRL, withFx, type MoneyContext } from '@/lib/currency'; // Etapa 3d
 import styles from '@/styles/Package.module.css';
 
 type Place = { address: string; latitude: number; longitude: number; place_id: string };
@@ -15,9 +18,12 @@ type Place = { address: string; latitude: number; longitude: number; place_id: s
 interface Props {
   categoryId: number;
   onAdd: (payload: Partial<PackageItem>) => Promise<boolean>;
+  /** Etapa 3d: moedas e cotações do pacote */
+  money?: MoneyContext;
 }
 
-export function AddItemForm({ categoryId, onAdd }: Props) {
+export function AddItemForm({ categoryId, onAdd, money = BRL_ONLY }: Props) {
+  const [cur, setCur] = useState('BRL'); // Etapa 3d
   const isTransport = categoryId === 4;
   const [kind, setKind] = useState<TransportKind>('transfer');
   const [title, setTitle] = useState('');
@@ -43,16 +49,23 @@ export function AddItemForm({ categoryId, onAdd }: Props) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || saving) return;
-    const meta: Record<string, unknown> = {};
+    // Etapa 3d: valor digitado em outra moeda é convertido para reais
+    const conv = toBRL(parseMoney(cost), cur, money.rates);
+    if ('error' in conv) {
+      toast.error('Não deu para converter o valor.', { description: conv.error, duration: 8000 });
+      return;
+    }
+    let meta: Record<string, unknown> = {};
     if (isTransport) meta.kind = kind;
     if (destLabel && dest) {
       meta.dest_address = dest.address;
       meta.dest_lat = dest.latitude;
       meta.dest_lon = dest.longitude;
     }
+    if (conv.fx) meta = withFx(meta, 'est', conv.fx); // Etapa 3d
     const payload: Partial<PackageItem> = {
       title: title.trim().slice(0, 200),
-      estimated_cost: parseMoney(cost) ?? 0,
+      estimated_cost: conv.brl ?? 0,
       external_url: normalizeUrl(url),
       notes: notes.trim() || null,
       meta_details: meta,
@@ -98,7 +111,8 @@ export function AddItemForm({ categoryId, onAdd }: Props) {
           {more ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
           {more ? 'Menos detalhes' : 'Link e observação'}
         </button>
-        <input className={`gt-input ${styles.costInput}`} placeholder="Previsto (R$)" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} aria-label="Valor previsto" /> {/* Etapa 3c */}
+        <input className={`gt-input ${styles.costInput}`} placeholder={`Previsto (${cur === 'BRL' ? 'R$' : cur})`} inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} aria-label="Valor previsto" /> {/* Etapa 3c */}
+        <CurrencySelect value={cur} currencies={money.currencies} onChange={setCur} /> {/* Etapa 3d */}
         <button type="submit" className="gt-btn gt-btn-dark gt-btn-sm" disabled={!title.trim() || saving} aria-label="Adicionar item">
           <Plus size={14} /> Adicionar
         </button>

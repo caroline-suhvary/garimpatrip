@@ -12,6 +12,9 @@ import { ItemDetails } from '@/components/package/ItemDetails'; // Etapa 2b
 import { hasDetails } from '@/lib/itemKinds';
 import { CalendarControl, type CalendarActions } from '@/components/package/CalendarControl'; // Etapa 2d
 import { inBudget } from '@/lib/budget'; // Etapa 3a (checkbox)
+import { MoneyInput } from '@/components/package/MoneyInput'; // Etapa 3d
+import { BRL_ONLY, readFx, withFx, type FxEntry, type MoneyContext } from '@/lib/currency'; // Etapa 3d
+import { formatBRL } from '@/lib/format'; // Etapa 3d
 
 interface Props {
   item: PackageItem;
@@ -19,6 +22,8 @@ interface Props {
   onDelete: (id: string) => void;
   /** Etapa 2d: dias da viagem e ações do calendário (só áreas que vão ao calendário) */
   calendar?: CalendarActions;
+  /** Etapa 3d: moedas e cotações do pacote */
+  money?: MoneyContext;
 }
 
 const toText = (n: number | null) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
@@ -27,9 +32,7 @@ const toDateTimeInput = (v?: string | null) => (v ? v.replace(' ', 'T').slice(0,
 /** "2026-12-10T00:00:00" -> "2026-12-10" (campo só data) */
 const toDateInput = (v?: string | null) => (v ? v.slice(0, 10) : '');
 
-export function PackageItemRow({ item, onUpdate, onDelete, calendar }: Props) {
-  const [estimated, setEstimated] = useState(toText(item.estimated_cost));
-  const [finalCost, setFinalCost] = useState(toText(item.final_cost));
+export function PackageItemRow({ item, onUpdate, onDelete, calendar, money = BRL_ONLY }: Props) { // Etapa 3d
 
   const isTransport = item.category_id === 1;
   const isHotel = item.category_id === 2;
@@ -86,12 +89,17 @@ export function PackageItemRow({ item, onUpdate, onDelete, calendar }: Props) {
   const counted = hasValue && inBudget(item);
   const setCounted = (v: boolean) => onUpdate(item.id, { meta_details: { ...meta, in_budget: v } });
   /** Grava um valor; se o item estava sem valor e agora tem, marca "Somar no orçamento". */
-  const saveCost = (patch: Partial<PackageItem>) => {
+  // Etapa 3d: também grava o valor original em outra moeda (fx_est / fx_fin) ou o apaga
+  const saveCost = (patch: Partial<PackageItem>, which?: 'est' | 'fin', fx?: FxEntry | null) => {
     const next = { estimated_cost: item.estimated_cost, final_cost: item.final_cost, ...patch };
     const nowHasValue = Number(next.estimated_cost ?? 0) > 0 || Number(next.final_cost ?? 0) > 0;
-    if (!hasValue && nowHasValue) return onUpdate(item.id, { ...patch, meta_details: { ...meta, in_budget: true } });
-    return onUpdate(item.id, patch);
+    let nextMeta: Record<string, unknown> | null = which ? withFx(meta, which, fx ?? null) : null;
+    if (!hasValue && nowHasValue) nextMeta = { ...(nextMeta ?? meta), in_budget: true };
+    return onUpdate(item.id, nextMeta ? { ...patch, meta_details: nextMeta } : patch);
   };
+
+  // Etapa 3d: Câmbio & Moedas guarda só lembretes (título + detalhe), sem valor
+  if (item.category_id === 7) return <NoteRow item={item} onUpdate={onUpdate} onDelete={onDelete} />;
 
   return (
     <div className={styles.item}>
@@ -174,31 +182,25 @@ export function PackageItemRow({ item, onUpdate, onDelete, calendar }: Props) {
           <option value="pago">{item.category_id === 10 ? 'Feito' : 'Pago'}</option>
         </select>
         {item.category_id !== 10 && (<>
-        {/* Etapa 3c: nomes visíveis nos campos de preço */}
-        <label className={styles.costField}>
-          <span>Previsto</span>
-          <input
-            className={`gt-input ${styles.costInput}`}
-            value={estimated}
-            inputMode="decimal"
-            placeholder="R$"
-            title="Quanto você acha que vai custar. Só conta se o valor final estiver vazio."
-            onChange={(e) => setEstimated(e.target.value)}
-            onBlur={() => saveCost({ estimated_cost: parseMoney(estimated) ?? 0 })}
-          />
-        </label>
-        <label className={styles.costField}>
-          <span>Valor final</span>
-          <input
-            className={`gt-input ${styles.costInput}`}
-            value={finalCost}
-            inputMode="decimal"
-            placeholder="R$"
-            title="Quanto custou de verdade. Quando preenchido, prevalece sobre o previsto."
-            onChange={(e) => setFinalCost(e.target.value)}
-            onBlur={() => saveCost({ final_cost: parseMoney(finalCost) })}
-          />
-        </label>
+        {/* Etapa 3d: valores com moeda (Real por padrão; em viagem internacional, Dólar e moeda local) */}
+        <MoneyInput
+          label="Previsto"
+          valueBRL={item.estimated_cost}
+          fx={readFx(item, 'est')}
+          money={money}
+          emptyAs={0}
+          title="Quanto você acha que vai custar. Só conta se o valor final estiver vazio."
+          onSave={(brl, fx) => saveCost({ estimated_cost: brl ?? 0 }, 'est', fx)}
+        />
+        <MoneyInput
+          label="Valor final"
+          valueBRL={item.final_cost}
+          fx={readFx(item, 'fin')}
+          money={money}
+          emptyAs={null}
+          title="Quanto custou de verdade. Quando preenchido, prevalece sobre o previsto."
+          onSave={(brl, fx) => saveCost({ final_cost: brl }, 'fin', fx)}
+        />
         <label className={`${styles.budgetCheck} ${hasValue ? '' : styles.budgetCheckOff}`} title={hasValue ? 'Desmarque para o valor não entrar no Total previsto' : 'Preencha o valor para somar no orçamento'}>
           <input type="checkbox" checked={counted} disabled={!hasValue} onChange={(e) => setCounted(e.target.checked)} />
           <span>Somar no orçamento</span>
@@ -208,6 +210,39 @@ export function PackageItemRow({ item, onUpdate, onDelete, calendar }: Props) {
           <Trash2 size={13} />
         </button>
       </div>
+    </div>
+  );
+}
+
+// Etapa 3d: lembrete do Câmbio & Moedas (ex.: "Troquei R$ 6.000 por US$ 1.000",
+// "Pacote CVC em 12x"). Não tem valor e não soma no orçamento.
+function NoteRow({ item, onUpdate, onDelete }: Pick<Props, 'item' | 'onUpdate' | 'onDelete'>) {
+  const [notes, setNotes] = useState(item.notes ?? '');
+  useEffect(() => { setNotes(item.notes ?? ''); }, [item.notes]);
+  const oldValue = Number(item.final_cost ?? 0) || Number(item.estimated_cost ?? 0);
+  return (
+    <div className={styles.item}>
+      <div className={styles.itemMain}>
+        <span className={styles.itemTitle}>{item.title}</span>
+        <button type="button" className={`gt-btn gt-btn-danger gt-btn-sm ${styles.noteDelete}`} onClick={() => onDelete(item.id)} aria-label="Excluir lembrete">
+          <Trash2 size={13} />
+        </button>
+      </div>
+      <textarea
+        className={`gt-input ${styles.notesInput}`}
+        placeholder="Detalhe (opcional)"
+        rows={2}
+        value={notes}
+        maxLength={500}
+        onChange={(e) => setNotes(e.target.value)}
+        onBlur={() => { const v = notes.trim() || null; if (v !== (item.notes ?? null)) onUpdate(item.id, { notes: v }); }}
+        aria-label="Detalhe do lembrete"
+      />
+      {oldValue > 0 && (
+        <p className={styles.dateHint}>
+          Este lembrete tinha um valor ({formatBRL(oldValue)}) que não entra mais no orçamento. Se for um gasto, cadastre em Seguros e Outros Gastos.
+        </p>
+      )}
     </div>
   );
 }

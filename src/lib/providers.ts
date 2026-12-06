@@ -1272,3 +1272,72 @@ export async function fetchCurrencyRates(): Promise<CurrencyRates> {
     return { USD_BRL: null, EUR_BRL: null, ARS_BRL: null, updatedAt: null };
   }
 }
+
+// Etapa 3d: cotação em reais de até 3 moedas (dólar, moeda local do destino...).
+// 1º AwesomeAPI (a mesma do card de câmbio); se ela falhar (ex.: 429 por limite) ou
+// não tiver a moeda, completa com a ExchangeRate-API aberta (open.er-api.com, sem chave).
+export interface RatesToBRL {
+  /** reais por 1 unidade da moeda; null = indisponível */
+  rates: Record<string, number | null>;
+  updatedAt: string | null;
+  source: "awesomeapi" | "exchangerate-api" | "misto" | null;
+}
+
+export async function fetchRatesToBRL(codes: string[]): Promise<RatesToBRL> {
+  const wanted = Array.from(
+    new Set(codes.filter((c) => /^[A-Z]{3}$/.test(c) && c !== "BRL")),
+  ).slice(0, 3);
+  const rates: Record<string, number | null> = { BRL: 1 };
+  wanted.forEach((c) => (rates[c] = null));
+  if (wanted.length === 0) return { rates, updatedAt: null, source: null };
+
+  let updatedAt: string | null = null;
+  let fromAwesome = 0;
+  let fromEr = 0;
+
+  const t0 = Date.now();
+  try {
+    const data = await getJson<Record<string, { bid: string; create_date: string }>>(
+      `https://economia.awesomeapi.com.br/last/${wanted.map((c) => `${c}-BRL`).join(",")}`,
+    );
+    for (const c of wanted) {
+      const row = data[`${c}BRL`];
+      const n = row?.bid ? Number(row.bid) : NaN;
+      if (Number.isFinite(n) && n > 0) {
+        rates[c] = n;
+        fromAwesome += 1;
+        updatedAt = updatedAt ?? row.create_date ?? null;
+      }
+    }
+    logApiTelemetry("awesomeapi", "rates_multi", "success", wanted.join(","), Date.now() - t0);
+  } catch {
+    logApiTelemetry("awesomeapi", "rates_multi", "error", wanted.join(","), Date.now() - t0);
+  }
+
+  const missing = wanted.filter((c) => rates[c] === null);
+  if (missing.length > 0) {
+    const t1 = Date.now();
+    try {
+      const data = await getJson<{ result: string; time_last_update_utc?: string; rates?: Record<string, number> }>(
+        "https://open.er-api.com/v6/latest/BRL",
+      );
+      if (data.result !== "success" || !data.rates) throw new Error("sem cotações");
+      for (const c of missing) {
+        const perBRL = data.rates[c]; // unidades da moeda por 1 real
+        if (perBRL && perBRL > 0) {
+          rates[c] = 1 / perBRL;
+          fromEr += 1;
+        }
+      }
+      if (!updatedAt && data.time_last_update_utc) {
+        updatedAt = new Date(data.time_last_update_utc).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+      }
+      logApiTelemetry("exchangerate-api", "rates_multi", "success", missing.join(","), Date.now() - t1);
+    } catch {
+      logApiTelemetry("exchangerate-api", "rates_multi", "error", missing.join(","), Date.now() - t1);
+    }
+  }
+
+  const source = fromAwesome && fromEr ? "misto" : fromAwesome ? "awesomeapi" : fromEr ? "exchangerate-api" : null;
+  return { rates, updatedAt, source };
+}
