@@ -1340,3 +1340,17 @@
 .noteDelete {
   margin-left: auto;
 }
+
+/* Etapa 4a: organização automática por proximidade */
+.autoBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background: var(--bg-sand-50);
+}
+.autoBox .calBtn {
+  align-self: flex-start;
+}

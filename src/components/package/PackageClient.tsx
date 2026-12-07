@@ -26,6 +26,7 @@ import { ChecklistDocuments } from "@/components/package/ChecklistDocuments"; //
 import { isDocItem } from "@/lib/documents"; // Etapa 3b (documentos)
 import { calendarConflicts, calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2 / 2g
 import { WeekCalendar, type CalendarChange } from "@/components/package/WeekCalendar"; // Etapa 2e
+import { AutoOrganizeButton } from "@/components/package/AutoOrganizeButton"; // Etapa 4a
 import type { CalendarActions } from "@/components/package/CalendarControl";
 import type { PackageItem, ScheduleItem } from "@/types";
 import styles from "@/styles/Package.module.css";
@@ -544,6 +545,9 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                       </p>
                     )}
                     {/* Etapa 2a: o cronograma antigo saiu; o calendário chega na Etapa 2c */}
+                    {cat.id === 8 && ( /* Etapa 4a2: organização automática no topo do calendário */
+                      <AutoOrganizeButton days={tripDays} items={items} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} />
+                    )}
                     {cat.id === 8 && <WeekCalendar days={tripDays} items={items} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} />}
                     {cat.id === 9 && (
                       <BudgetArea
