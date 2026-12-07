@@ -27,6 +27,7 @@ import { isDocItem } from "@/lib/documents"; // Etapa 3b (documentos)
 import { calendarConflicts, calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2 / 2g
 import { WeekCalendar, type CalendarChange } from "@/components/package/WeekCalendar"; // Etapa 2e
 import { AutoOrganizeButton } from "@/components/package/AutoOrganizeButton"; // Etapa 4a
+import { DayRouteMap } from "@/components/package/DayRouteMap"; // Etapa 4e
 import { applyCopyChanges, copiesOf, isCopyId, metaWithCopies, newCid, originalId, splitCopyId, withCalendarCopies, type CalCopy } from "@/lib/calendarCopies"; // Etapa 4c
 import type { CalendarActions } from "@/components/package/CalendarControl";
 import type { PackageItem, ScheduleItem } from "@/types";
@@ -631,6 +632,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                       <AutoOrganizeButton days={tripDays} items={calItems} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} />
                     )}
                     {cat.id === 8 && <WeekCalendar days={tripDays} items={calItems} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} onNote={saveCalendarNote} onDuplicate={duplicateOnCalendar} onDeleteCopy={deleteCalendarCopy} />}{/* Etapa 4b: frase curta / Etapa 4c: cópias */}
+                    {cat.id === 8 && <DayRouteMap days={tripDays} items={calItems} destCity={selectedTrip?.destination_city} />}{/* Etapa 4e: mapa do dia */}
                     {cat.id === 9 && (
                       <BudgetArea
                         summary={summary}
@@ -749,12 +751,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
               })}
             </div>
 
-            {/* MAPA CONSOLIDADO INTERATIVO DA VIAGEM */}
-            <ConsolidatedTripMap
-              trip={selectedTrip}
-              items={items}
-              schedule={schedule}
-            />
+            {/* Etapa 4e: o mapa consolidado saiu daqui; agora o mapa fica abaixo do calendário (DayRouteMap) */}
           </>
         )}
       </div>

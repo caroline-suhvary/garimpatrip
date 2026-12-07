@@ -94,7 +94,7 @@ export function suggestDuration(i: PackageItem): number {
   return 90;
 }
 
-const CAFE = /(caf[eé]|cafeteria|coffee|padaria|bakery|confeitaria|doceria|doces|sorveteria|gelat|ice ?cream|p[aâ]tisserie|patisserie|brunch|tea ?room|casa de ch[aá]|starbucks|churro|donut|crepe|a[cç]a[ií])/i;
+const CAFE = /(caff?[eéèê]|kaff?ee|cafeteria|coffee|padaria|bakery|confeitaria|doceria|doces|sorveteria|gelat|ice ?cream|p[aâ]tisserie|patisserie|brunch|tea ?room|casa de ch[aá]|starbucks|churro|donut|crepe|a[cç]a[ií])/i;
 const RESTAURANT = /(restaurante|restaurant|ristorante|trattoria|churrascaria|steakhouse|grill|pizzaria|pizza|cantina|bistr[oô]|sushi|lanchonete|burger)/i;
 const NIGHT = /(\bbar\b|\bpub\b|boteco|cervejaria|brewery|wine bar|taverna|tavern|izakaya)/i;
 
