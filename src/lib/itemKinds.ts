@@ -64,7 +64,7 @@ export function hasDetails(categoryId: number): boolean {
 export function calendarBlocker(item: PackageItem): string | null {
   if (!hasDetails(item.category_id)) return null;
   if (item.category_id === 4 && kindOf(item) === "passe") return "Passe de transporte fica fora do calendário (só entra no orçamento).";
-  if (!item.address || item.latitude == null || item.longitude == null) return "Falta o endereço para inserir no calendário.";
+  // Etapa 4b: sem endereço também entra no calendário (fica fora da organização automática e do mapa)
   return null;
 }
 

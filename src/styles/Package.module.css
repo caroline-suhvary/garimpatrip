@@ -1354,3 +1354,38 @@
 .autoBox .calBtn {
   align-self: flex-start;
 }
+
+/* Etapa 4b: frase curta no cardzinho do calendário */
+.wkNote {
+  width: 100%;
+  margin-top: 0.15rem;
+  padding: 0.2rem 0.4rem;
+  font-size: 0.72rem;
+  font-style: italic;
+  border: 1px dashed rgba(0, 0, 0, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.55);
+  color: inherit;
+  cursor: text;
+}
+.wkNote:focus {
+  outline: none;
+  border-style: solid;
+  background: #fff;
+}
+
+/* Etapa 4c: cópias de cardzinhos no calendário */
+.wkCopyBadge {
+  margin-left: 0.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  border: 1px dashed currentColor;
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.wkActions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

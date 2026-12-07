@@ -21,7 +21,8 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, GripVertical, Inbox, Pencil, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, GripVertical, Inbox, Pencil, Trash2, X } from 'lucide-react';
+import { isCopy } from '@/lib/calendarCopies'; // Etapa 4c
 import { MonthCalendar } from '@/components/package/MonthCalendar'; // Etapa 2f
 import {
   DURATION_OPTIONS,
@@ -57,9 +58,14 @@ interface Props {
   items: PackageItem[];
   limits: (date: string) => TimeLimits;
   onArrange: (changes: CalendarChange[]) => Promise<boolean>;
+  /** Etapa 4b: grava a frase curta do cardzinho */
+  onNote?: (item: PackageItem, text: string) => Promise<boolean>;
+  /** Etapa 4c: duplicar o cardzinho / excluir uma cópia */
+  onDuplicate?: (item: PackageItem) => Promise<boolean>;
+  onDeleteCopy?: (item: PackageItem) => Promise<boolean>;
 }
 
-export function WeekCalendar({ days, items, limits, onArrange }: Props) {
+export function WeekCalendar({ days, items, limits, onArrange, onNote, onDuplicate, onDeleteCopy }: Props) {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(false);
@@ -149,7 +155,7 @@ export function WeekCalendar({ days, items, limits, onArrange }: Props) {
     if (to === TRAY) {
       if (from === TRAY) return;
       const ok = await onArrange([{ id, cal_date: null, cal_order: null, cal_time: null, cal_duration_min: null }]);
-      if (ok) toast.info('Saiu do calendário.', { description: `${item.title.slice(0, 60)} continua no card.` });
+      if (ok) toast.info('Saiu do calendário.', { description: isCopy(item) ? 'A cópia ficou na bandeja: pode voltar a um dia ou ser excluída.' : `${item.title.slice(0, 60)} continua no card.` }); // Etapa 4c
       return;
     }
 
@@ -239,7 +245,7 @@ export function WeekCalendar({ days, items, limits, onArrange }: Props) {
 
   const removeItem = async (item: PackageItem) => {
     const ok = await onArrange([{ id: item.id, cal_date: null, cal_order: null, cal_time: null, cal_duration_min: null }]);
-    if (ok) toast.info('Saiu do calendário.', { description: `${item.title.slice(0, 60)} continua no card.` });
+    if (ok) toast.info('Saiu do calendário.', { description: isCopy(item) ? 'A cópia ficou na bandeja: pode voltar a um dia ou ser excluída.' : `${item.title.slice(0, 60)} continua no card.` }); // Etapa 4c
   };
 
   if (days.length === 0) {
@@ -267,6 +273,8 @@ export function WeekCalendar({ days, items, limits, onArrange }: Props) {
       {view === 'mes' ? (
         <MonthCalendar days={days} items={items} onPickDay={pickDay} />
       ) : (
+    <NoteCtx.Provider value={onNote ?? null}>{/* Etapa 4b */}
+    <CopyCtx.Provider value={onDuplicate && onDeleteCopy ? { duplicate: onDuplicate, remove: onDeleteCopy } : null}>{/* Etapa 4c */}
     <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
       <div className={styles.wkWrap}>
         <Tray items={columns[TRAY]} days={days} open={trayOpen} onToggle={() => setTrayOpen((o) => !o)} />
@@ -305,6 +313,8 @@ export function WeekCalendar({ days, items, limits, onArrange }: Props) {
 
       <DragOverlay>{active ? <CardBody item={active} overlay /> : null}</DragOverlay>
     </DndContext>
+    </CopyCtx.Provider>
+    </NoteCtx.Provider>
       )}
     </div>
   );
@@ -323,7 +333,7 @@ function Tray({ items, days, open, onToggle }: { items: PackageItem[]; days: str
         <SortableContext id={TRAY} items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
           <div className={styles.wkTrayList}>
             {items.length === 0 && (
-              <span className={styles.calEmpty}>Nada aqui. Itens com endereço que não estão no calendário aparecem nesta bandeja.</span>
+              <span className={styles.calEmpty}>Nada aqui. Itens dos cards que não estão no calendário aparecem nesta bandeja.</span>
             )}
             {items.map((i) => {
               const d = dateOf(i);
@@ -419,23 +429,95 @@ function CardBody({ item, compact, note, problem, limits, editing, onEdit, onSav
           {time ? (end ? `${time}–${end}` : time) : 'Sem horário'}
           {dur && !end ? ` · ${dur}` : ''}
         </span>
-        {!compact && !overlay && onEdit && onRemove && (
+        {!overlay && (
           <span className={styles.wkActions} onKeyDown={(e) => e.stopPropagation()}>
-            <button type="button" onClick={() => onEdit(editing ? null : item.id)} aria-label="Horário e duração" title="Horário e duração">
-              <Pencil size={12} />
-            </button>
-            <button type="button" onClick={() => onRemove(item)} aria-label="Tirar do calendário" title="Tirar do calendário (continua no card)">
-              <X size={12} />
-            </button>
+            {!compact && onEdit && onRemove && (
+              <>
+                <button type="button" onClick={() => onEdit(editing ? null : item.id)} aria-label="Horário e duração" title="Horário e duração">
+                  <Pencil size={12} />
+                </button>
+                <button type="button" onClick={() => onRemove(item)} aria-label="Tirar do calendário" title={isCopy(item) ? 'Tirar do calendário (a cópia vai para a bandeja)' : 'Tirar do calendário (continua no card)'}>
+                  <X size={12} />
+                </button>
+              </>
+            )}
+            <CopyButtons item={item} />{/* Etapa 4c */}
           </span>
         )}
       </div>
       <span className={styles.wkTitle}>{item.title}</span>
-      <small className={styles.wkArea} style={{ color: cat?.color }}>Área {areaNumber(item.category_id)} · {cat?.title}</small>
+      <small className={styles.wkArea} style={{ color: cat?.color }}>Área {areaNumber(item.category_id)} · {cat?.title}{isCopy(item) && <span className={styles.wkCopyBadge}>cópia</span>}{/* Etapa 4c */}</small>
+      {!overlay && <NoteBox item={item} />}{/* Etapa 4b */}
       {note && <span className={styles.calTimeWarn}>{note}</span>}
       {problem && <span className={styles.calTimeWarn}>{problem}</span>}
       {editing && onSaveTime && limits && <TimeEditor item={item} limits={limits} onSave={onSaveTime} onCancel={() => onEdit?.(null)} />}
     </div>
+  );
+}
+
+// Etapa 4c: duplicar o cardzinho (ex.: mesmo restaurante em outro dia) e excluir cópias
+interface CopyActions {
+  duplicate: (item: PackageItem) => Promise<boolean>;
+  remove: (item: PackageItem) => Promise<boolean>;
+}
+const CopyCtx = React.createContext<CopyActions | null>(null);
+
+function CopyButtons({ item }: { item: PackageItem }) {
+  const ctx = React.useContext(CopyCtx);
+  const [busy, setBusy] = useState(false);
+  if (!ctx) return null;
+  const run = async (fn: (i: PackageItem) => Promise<boolean>) => {
+    if (busy) return;
+    setBusy(true);
+    await fn(item);
+    setBusy(false);
+  };
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={() => run(ctx.duplicate)} aria-label={`Duplicar ${item.title}`} title="Duplicar (a cópia fica só no calendário, não soma no orçamento)">
+        <Copy size={12} />
+      </button>
+      {isCopy(item) && (
+        <button type="button" disabled={busy} onClick={() => run(ctx.remove)} aria-label={`Excluir cópia de ${item.title}`} title="Excluir esta cópia (o original continua no card)">
+          <Trash2 size={12} />
+        </button>
+      )}
+    </>
+  );
+}
+
+// Etapa 4b: frase curta opcional em cada cardzinho do calendário (dentro dos dias ou na bandeja)
+type NoteSaver = (item: PackageItem, text: string) => Promise<boolean>;
+const NoteCtx = React.createContext<NoteSaver | null>(null);
+
+function NoteBox({ item }: { item: PackageItem }) {
+  const save = React.useContext(NoteCtx);
+  const saved = String((item.meta_details as Record<string, unknown> | undefined)?.cal_note ?? '');
+  const [text, setText] = useState(saved);
+  useEffect(() => setText(saved), [saved]);
+  if (!save) return null;
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const commit = async () => {
+    const t = text.trim();
+    if (t === saved) return;
+    const ok = await save(item, t);
+    if (!ok) setText(saved);
+  };
+  return (
+    <input
+      type="text"
+      className={styles.wkNote}
+      value={text}
+      maxLength={80}
+      placeholder="frase curta (opcional)"
+      aria-label={`Frase curta de ${item.title}`}
+      onPointerDown={stop}
+      onMouseDown={stop}
+      onTouchStart={stop}
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setText(saved); (e.target as HTMLInputElement).blur(); } }}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+    />
   );
 }
 

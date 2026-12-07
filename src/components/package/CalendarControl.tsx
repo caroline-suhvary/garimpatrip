@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { CalendarCheck, CalendarPlus, CalendarX } from 'lucide-react';
 import { calendarBlocker } from '@/lib/itemKinds';
+import { copiesOf } from '@/lib/calendarCopies'; // Etapa 4c
 import { dayLabel, timeLabel, timeProblemFor, type TimeLimits } from '@/lib/calendar';
 import type { PackageItem } from '@/types';
 import styles from '@/styles/Package.module.css';
@@ -104,9 +105,15 @@ export function CalendarControl({ item, calendar }: { item: PackageItem; calenda
             <button type="button" className={`gt-btn gt-btn-dark gt-btn-sm ${styles.calBtn}`} onClick={openPicker}>
               <CalendarPlus size={13} /> Inserir no calendário
             </button>
-            <span className={styles.calNote}>*Não está no calendário, mas pode ficar aqui.</span>
+            <span className={styles.calNote}>*Não está no calendário, mas pode ficar aqui.{!item.address ? ' Sem endereço: entra no calendário, mas fica fora da organização automática e do mapa.' : ''}{/* Etapa 4b */}</span>
           </>
         )
+      )}
+
+      {copiesOf(item).length > 0 && ( /* Etapa 4c */
+        <span className={styles.calNote}>
+          + {copiesOf(item).length} {copiesOf(item).length === 1 ? 'cópia' : 'cópias'} no calendário (não somam no orçamento).
+        </span>
       )}
 
       {picking && (

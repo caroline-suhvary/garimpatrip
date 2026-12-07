@@ -27,6 +27,7 @@ import { isDocItem } from "@/lib/documents"; // Etapa 3b (documentos)
 import { calendarConflicts, calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2 / 2g
 import { WeekCalendar, type CalendarChange } from "@/components/package/WeekCalendar"; // Etapa 2e
 import { AutoOrganizeButton } from "@/components/package/AutoOrganizeButton"; // Etapa 4a
+import { applyCopyChanges, copiesOf, isCopyId, metaWithCopies, newCid, originalId, splitCopyId, withCalendarCopies, type CalCopy } from "@/lib/calendarCopies"; // Etapa 4c
 import type { CalendarActions } from "@/components/package/CalendarControl";
 import type { PackageItem, ScheduleItem } from "@/types";
 import styles from "@/styles/Package.module.css";
@@ -238,7 +239,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     if (!payload.address && !(categoryId === 4 && (payload.meta_details as Record<string, unknown> | undefined)?.kind === "passe")) {
       toast.info("Item salvo sem endereço.", {
         duration: 6000,
-        description: "Ele fica no card. Para ir ao calendário, informe o endereço.",
+        description: "Ele pode ir ao calendário, mas fica fora da organização automática e do mapa.", // Etapa 4b
       });
     }
     return true;
@@ -282,8 +283,9 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   const arrangeCalendar = async (changes: CalendarChange[]): Promise<boolean> => {
     if (!supabase) return false;
     const day = (v?: string | null) => (v ? String(v).slice(0, 10) : null);
+    const calNow = withCalendarCopies(items); // Etapa 4c: inclui as cópias
     const real = changes.filter((c) => {
-      const cur = items.find((i) => i.id === c.id);
+      const cur = calNow.find((i) => i.id === c.id);
       if (!cur) return false;
       if (day(cur.cal_date) !== day(c.cal_date)) return true;
       if ((cur.cal_order ?? null) !== (c.cal_order ?? null)) return true;
@@ -293,16 +295,30 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     });
     if (real.length === 0) return true;
     const before = items;
-    const map = new Map(real.map((c) => [c.id, c]));
+    // Etapa 4c: cópias são gravadas no meta_details do item original
+    const rowChanges = real.filter((c) => !isCopyId(c.id));
+    const copyMeta = new Map<string, Record<string, unknown>>();
+    applyCopyChanges(items, real.filter((c) => isCopyId(c.id))).forEach((list, pid) => {
+      const parent = items.find((i) => i.id === pid);
+      if (parent) copyMeta.set(pid, metaWithCopies(parent, list));
+    });
+    const map = new Map(rowChanges.map((c) => [c.id, c]));
     setItems((prev) => prev.map((i) => {
       const c = map.get(i.id);
-      if (!c) return i;
-      const { id: _id, ...patch } = c;
-      return { ...i, ...patch };
+      const m = copyMeta.get(i.id);
+      if (!c && !m) return i;
+      let next = i;
+      if (c) {
+        const { id: _id, ...patch } = c;
+        next = { ...next, ...patch };
+      }
+      if (m) next = { ...next, meta_details: m };
+      return next;
     }));
-    const results = await Promise.all(
-      real.map(({ id, ...patch }) => supabase.from("package_items").update(patch).eq("id", id)),
-    );
+    const results = await Promise.all([
+      ...rowChanges.map(({ id, ...patch }) => supabase.from("package_items").update(patch).eq("id", id)),
+      ...Array.from(copyMeta.entries()).map(([id, m]) => supabase.from("package_items").update({ meta_details: m }).eq("id", id)),
+    ]);
     const failed = results.find((r) => r.error);
     if (failed?.error) {
       setItems(before);
@@ -313,13 +329,61 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     return true;
   };
 
+  // Etapa 4c: duplicar o cardzinho no calendário (a cópia não aparece nos cards nem soma no orçamento)
+  const duplicateOnCalendar = async (item: PackageItem): Promise<boolean> => {
+    const parent = items.find((i) => i.id === originalId(item.id));
+    if (!parent) return false;
+    const list = copiesOf(parent);
+    if (list.length >= 30) {
+      toast.warning("Limite de cópias atingido.", { description: "Cada item pode ter até 30 cópias no calendário." });
+      return false;
+    }
+    const date = item.cal_date ? String(item.cal_date).slice(0, 10) : null;
+    const order = date
+      ? withCalendarCopies(items)
+          .filter((i) => String(i.cal_date || "").slice(0, 10) === date)
+          .reduce((max, i) => Math.max(max, i.cal_order ?? 0), 0) + 1
+      : null;
+    const copy: CalCopy = { cid: newCid(), date, order, time: null, dur: item.cal_duration_min ?? null, note: null };
+    const ok = await updateItem(parent.id, { meta_details: metaWithCopies(parent, [...list, copy]) });
+    if (ok) {
+      toast.success("Cópia criada.", {
+        duration: 8000,
+        description: date
+          ? `${parent.title.slice(0, 60)}: a cópia entrou no fim de ${dayLabel(date)}, sem horário. Arraste para outro dia.`
+          : `${parent.title.slice(0, 60)}: a cópia está na bandeja. Arraste para um dia.`,
+      });
+    }
+    return ok;
+  };
+
+  const deleteCalendarCopy = async (item: PackageItem): Promise<boolean> => {
+    const ref = splitCopyId(item.id);
+    const parent = ref ? items.find((i) => i.id === ref.parentId) : null;
+    if (!ref || !parent) return false;
+    const ok = await updateItem(parent.id, { meta_details: metaWithCopies(parent, copiesOf(parent).filter((c) => c.cid !== ref.cid)) });
+    if (ok) toast.info("Cópia excluída.", { description: `${parent.title.slice(0, 60)}: o item original continua no card.` });
+    return ok;
+  };
+
+  // Etapa 4b/4c: frase curta do cardzinho (original ou cópia)
+  const saveCalendarNote = (item: PackageItem, text: string): Promise<boolean> => {
+    const ref = splitCopyId(item.id);
+    if (!ref) return updateItem(item.id, { meta_details: { ...(item.meta_details ?? {}), cal_note: text || null } });
+    const parent = items.find((i) => i.id === ref.parentId);
+    if (!parent) return Promise.resolve(false);
+    const list = copiesOf(parent).map((c) => (c.cid === ref.cid ? { ...c, note: text || null } : c));
+    return updateItem(parent.id, { meta_details: metaWithCopies(parent, list) });
+  };
+
   // Etapa 2g: as datas da viagem mudaram -> itens fora do novo período voltam para os cards
   // (o item nunca é apagado). Horário fora da chegada/partida: perde só o horário.
   const reconcilingRef = useRef(false);
   const lastReconcileRef = useRef("");
   useEffect(() => {
     if (!supabase || !selectedId || reconcilingRef.current) return;
-    const own = items.filter((i) => i.trip_id === selectedId);
+    const ownRows = items.filter((i) => i.trip_id === selectedId);
+    const own = withCalendarCopies(ownRows); // Etapa 4c: cópias também voltam para a bandeja
     if (own.length === 0) return;
     const days = calendarDays(own, selectedTrip);
     if (days.length === 0) return; // viagem sem datas: mantém as posições até as datas voltarem
@@ -339,18 +403,35 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
       const shown = list.slice(0, 4).map((i) => i.title.slice(0, 40)).join(", ");
       return list.length > 4 ? `${shown} e mais ${list.length - 4}` : shown;
     };
+    // Etapa 4c: cópias ficam no meta_details do item original
+    const rowPatches = patches.filter((x) => !isCopyId(x.id));
+    const copyMeta = new Map<string, Record<string, unknown>>();
+    applyCopyChanges(ownRows, patches.filter((x) => isCopyId(x.id)).map(({ id, patch }) => {
+      const cur = own.find((i) => i.id === id);
+      return "cal_date" in patch
+        ? { id, cal_date: null, cal_order: null, cal_time: null, cal_duration_min: null }
+        : { id, cal_date: cur?.cal_date ?? null, cal_order: cur?.cal_order ?? null, cal_time: null };
+    })).forEach((list, pid) => {
+      const parent = ownRows.find((i) => i.id === pid);
+      if (parent) copyMeta.set(pid, metaWithCopies(parent, list));
+    });
     (async () => {
-      const results = await Promise.all(
-        patches.map(({ id, patch }) => supabase.from("package_items").update(patch).eq("id", id)),
-      );
+      const results = await Promise.all([
+        ...rowPatches.map(({ id, patch }) => supabase.from("package_items").update(patch).eq("id", id)),
+        ...Array.from(copyMeta.entries()).map(([id, m]) => supabase.from("package_items").update({ meta_details: m }).eq("id", id)),
+      ]);
       reconcilingRef.current = false;
       const failed = results.find((r) => r.error);
       if (failed?.error) {
         toast.error("Não foi possível ajustar o calendário às novas datas.", { description: failed.error.message, duration: 8000 });
         return;
       }
-      const map = new Map(patches.map((x) => [x.id, x.patch]));
-      setItems((prev) => prev.map((i) => (map.has(i.id) ? { ...i, ...map.get(i.id) } : i)));
+      const map = new Map(rowPatches.map((x) => [x.id, x.patch]));
+      setItems((prev) => prev.map((i) => {
+        let next = map.has(i.id) ? { ...i, ...map.get(i.id) } : i;
+        if (copyMeta.has(i.id)) next = { ...next, meta_details: copyMeta.get(i.id) };
+        return next;
+      }));
       if (outside.length > 0) {
         toast.warning(
           outside.length === 1 ? "1 item voltou para os cards." : `${outside.length} itens voltaram para os cards.`,
@@ -399,6 +480,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   const domestic = isDomesticTrip(selectedTrip);
   // Etapa 2d: dias do calendário (chegada ao destino -> partida do destino)
   const tripDays = calendarDays(items, selectedTrip);
+  const calItems = withCalendarCopies(items); // Etapa 4c: itens + cópias (só no calendário)
   const calendarActions: CalendarActions = { days: tripDays, onPlace: placeOnCalendar, onRemove: removeFromCalendar, limits: (d) => timeLimits(items, d) };
 
   return (
@@ -546,9 +628,9 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                     )}
                     {/* Etapa 2a: o cronograma antigo saiu; o calendário chega na Etapa 2c */}
                     {cat.id === 8 && ( /* Etapa 4a2: organização automática no topo do calendário */
-                      <AutoOrganizeButton days={tripDays} items={items} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} />
+                      <AutoOrganizeButton days={tripDays} items={calItems} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} />
                     )}
-                    {cat.id === 8 && <WeekCalendar days={tripDays} items={items} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} />}
+                    {cat.id === 8 && <WeekCalendar days={tripDays} items={calItems} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} onNote={saveCalendarNote} onDuplicate={duplicateOnCalendar} onDeleteCopy={deleteCalendarCopy} />}{/* Etapa 4b: frase curta / Etapa 4c: cópias */}
                     {cat.id === 9 && (
                       <BudgetArea
                         summary={summary}
